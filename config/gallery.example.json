@@ -95,6 +95,24 @@
     "min_scene_seconds": 2,
     "failure_retry_seconds": 30
   },
+  "live_stream": {
+    "enabled": false,
+    "title": "Live now",
+    "autoplay": true,
+    "archive": true,
+    "status_poll_seconds": 4,
+    "stale_after_seconds": 15,
+    "rtmps_port": 1936,
+    "hls_port": 8888,
+    "api_port": 9997,
+    "stream_path": "live",
+    "publisher_username": "obs",
+    "tls_certificate": "",
+    "tls_private_key": "",
+    "hls_segment_seconds": 2,
+    "hls_segment_count": 7,
+    "max_recording_hours": 12
+  },
   "cdn": {
     "provider": "none",
     "config_file": "config/bunny.env"

@@ -14,6 +14,8 @@ neutral and work for any private video archive.
 ## What it includes
 
 - H.264/AAC HLS playback with vendored hls.js for broad phone and laptop support.
+- Optional private OBS live streaming over RTMPS, with same-origin authenticated
+  HLS playback, reconnect handling, and automatic replay archiving.
 - One configurable rendition, up to 1080p by default, without upscaling.
 - A single FFmpeg decode feeding both HLS and the thumbnail timeline.
 - Source-aware caching: unchanged videos are never re-encoded.
@@ -53,12 +55,15 @@ Other systemd-based distributions can work if you install these requirements
 yourself:
 
 - Apache 2.4 with `.htaccess`, rewrite, headers, Basic Auth, and authn-file support.
+- Apache proxy and proxy-http support when live streaming is enabled.
 - PHP 7.4 or newer.
 - Python 3.8 or newer.
 - FFmpeg/ffprobe with `libx264`, AAC, scale, MJPEG, and HLS support.
 - FFmpeg with `libvmaf`, plus a C++17 compiler and Make, when objective quality
   analysis is enabled.
 - OpenSSL and `htpasswd`.
+- `curl`, a trusted CA bundle, and `tar` for the pinned MediaMTX installation
+  when live streaming is enabled.
 
 ## Quick start
 
@@ -221,6 +226,59 @@ hls-gallery-quality-status-my-video-gallery --watch
 See [Objective quality analysis](docs/QUALITY_ANALYSIS.md) for the scoring
 formula, HDR normalization, standalone CLI, generated reports, and operations.
 
+## Optional private OBS live streaming
+
+Live streaming is off by default. When enabled, OBS publishes H.264/AAC to the
+server over RTMPS. MediaMTX remuxes that stream into short HLS segments without
+decoding or re-encoding it, and Apache serves the HLS through the same hostname
+and Basic Auth as the gallery. Separate generated credentials also protect the
+loopback HLS reader and Control API from other local accounts. The live window
+appears below the gallery hero,
+starts muted for phone-compatible autoplay, and offers a clear tap-for-sound
+control. When no publisher is connected, it collapses to an offline card rather
+than showing an empty player.
+
+To enable it:
+
+1. Provide a certificate and matching private key for the gallery hostname.
+2. Set `live_stream.enabled` to `true` and fill the `live_stream` section in
+   `config/gallery.json`.
+3. Keep `access.basic_auth` enabled.
+4. Open only the configured RTMPS TCP port in the host firewall, preferably
+   restricted to the broadcaster's source addresses.
+5. Run the normal dependency and application installers.
+
+```bash
+sudo ./scripts/install-dependencies.sh
+sudo ./scripts/install.sh
+hls-gallery-live-status-my-video-gallery --watch
+```
+
+The application installer downloads and checksum-verifies the pinned MediaMTX
+release when the feature is enabled. OBS connection values and the generated
+publisher secret are stored in the root-only
+`PRIVATE_DIR/live-obs.txt`; they are intentionally not printed by the installer
+or written into browser configuration. A root-only Apache include replaces the
+viewer's gallery credential with a separate HLS-reader credential immediately
+before proxying; the credential never enters the document root or browser.
+
+Use OBS's Custom service with the exact RTMPS server URL from that private file.
+The URL already includes the stream path and publisher authentication, so leave
+OBS's Stream Key field empty. A two-second keyframe interval is recommended.
+Sending a directly compatible H.264/AAC rendition lets the server remux instead
+of transcode, which keeps live CPU use low and leaves the normal encoding and
+analysis queues undisturbed.
+
+If `live_stream.archive` is enabled, each completed MediaMTX fMP4 recording is
+atomically handed to `media/Live/` as a collision-safe timestamped MP4. The
+ordinary scanner then builds its thumbnails, VOD HLS, metadata, optional tags,
+and quality report. Live HLS is origin-delivered and is separate from the
+immutable Bunny VOD synchronization flow.
+
+See [Configuration](docs/CONFIGURATION.md#live_stream),
+[Operations](docs/OPERATIONS.md#live-streaming), and
+[Security](SECURITY.md#live-streaming) before opening the ingest port.
+
 ## Optional Bunny CDN and share links
 
 Set `cdn.provider` to `bunny`, copy `config/bunny.example.env` to
@@ -241,7 +299,7 @@ docs/         deployment and operations guides
 presets/      general-purpose starting configuration
 scripts/      validation, dependency, install, user, analyzer, and release tools
 site/         source templates and runtime application
-systemd/      rendered per-instance service and timer templates
+systemd/      rendered per-instance scan, analysis, CDN, and live-service templates
 tools/        macOS collection manager and standalone C++ quality tools
 ```
 

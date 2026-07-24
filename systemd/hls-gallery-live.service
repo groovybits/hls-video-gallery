@@ -1,0 +1,65 @@
+[Unit]
+Description=HLS Video Gallery (@@INSTANCE_ID@@) private RTMPS live ingest
+Documentation=https://github.com/groovybits/hls-video-gallery
+After=network-online.target local-fs.target
+Wants=network-online.target
+ConditionPathExists=/usr/local/libexec/hls-video-gallery/mediamtx
+ConditionPathExists=@@PRIVATE_DIR@@/live.env
+
+[Service]
+Type=simple
+User=@@LIVE_USER@@
+EnvironmentFile=@@PRIVATE_DIR@@/live.env
+RuntimeDirectory=hls-gallery-@@INSTANCE_ID@@-live
+RuntimeDirectoryMode=0750
+ExecStartPre=+/usr/local/libexec/hls-video-gallery/sync-live-certificate.py \
+  --certificate @@LIVE_TLS_CERTIFICATE@@ \
+  --key @@LIVE_TLS_PRIVATE_KEY@@ \
+  --destination-dir @@PRIVATE_DIR@@/live-tls \
+  --owner @@LIVE_USER@@
+ExecStart=/usr/bin/python3 @@DOCUMENT_ROOT@@/_tools/live_ingest.py \
+  --root @@DOCUMENT_ROOT@@ \
+  --runtime-dir /run/hls-gallery-@@INSTANCE_ID@@-live \
+  --recordings-dir @@PRIVATE_DIR@@/live-recordings \
+  --queue-dir @@PRIVATE_DIR@@/live-archive-queue \
+  --path @@LIVE_STREAM_PATH@@ \
+  --public-origin @@PUBLIC_ORIGIN@@ \
+  --rtmps-port @@LIVE_RTMPS_PORT@@ \
+  --hls-port @@LIVE_HLS_PORT@@ \
+  --api-port @@LIVE_API_PORT@@ \
+  --archive-enabled @@LIVE_ARCHIVE_ENABLED@@ \
+  --hls-segment-count @@LIVE_HLS_SEGMENT_COUNT@@ \
+  --hls-segment-duration @@LIVE_HLS_SEGMENT_SECONDS@@s \
+  --hls-part-duration 200ms \
+  --record-segment-duration @@LIVE_MAX_RECORDING_HOURS@@h
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=20
+KillSignal=SIGINT
+KillMode=mixed
+UMask=0007
+LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectKernelLogs=true
+ProtectClock=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RemoveIPC=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadOnlyPaths=@@DOCUMENT_ROOT@@ @@PRIVATE_DIR@@
+ReadWritePaths=/run/hls-gallery-@@INSTANCE_ID@@-live @@PRIVATE_DIR@@/live-tls @@PRIVATE_DIR@@/live-recordings @@PRIVATE_DIR@@/live-archive-queue
+
+[Install]
+WantedBy=multi-user.target

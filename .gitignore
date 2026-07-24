@@ -20,6 +20,7 @@
 !/site/data/catalog.json
 !/site/data/content-index.json
 !/site/data/content-overrides.json
+!/site/data/live-status.json
 
 # Local/editor files
 .DS_Store

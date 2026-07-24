@@ -18,7 +18,7 @@ import traceback
 from urllib.parse import quote
 
 
-APP_VERSION = "1.4.1"
+APP_VERSION = "1.5.0"
 CACHE_VERSION = 6
 HLS_PRESET = "superfast"
 ALLOWED_HLS_PRESETS = {"ultrafast", "superfast", "veryfast", "faster", "fast", "medium"}
@@ -106,6 +106,31 @@ def load_json(path, fallback):
             return json.load(handle)
     except (OSError, ValueError, TypeError):
         return fallback
+
+
+def live_stream_active(data_root):
+    status = load_json(data_root / "live-status.json", {})
+    if (
+        not isinstance(status, dict)
+        or status.get("enabled") is not True
+        or str(status.get("state") or "").lower()
+        not in {"starting", "live", "ending", "stopping"}
+    ):
+        return False
+    updated = status.get("updated_at")
+    try:
+        if isinstance(updated, str):
+            updated_epoch = dt.datetime.fromisoformat(
+                updated.replace("Z", "+00:00")
+            ).timestamp()
+        else:
+            updated_epoch = float(updated)
+        timeout = min(120.0, max(5.0, float(
+            status.get("heartbeat_timeout_seconds", 30)
+        )))
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return -30 <= time.time() - updated_epoch <= timeout
 
 
 def run(command, description):
@@ -1097,6 +1122,10 @@ def main():
         fcntl.flock(lock_handle.fileno(), lock_operation)
     except BlockingIOError:
         log("Another scan is already running; exiting cleanly")
+        return 0
+
+    if live_stream_active(data_root):
+        log("DEFER: live streaming is active; leaving the video queue untouched")
         return 0
 
     abandoned = clean_abandoned_workdirs(cache_root)

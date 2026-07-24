@@ -1,6 +1,16 @@
 Options -Indexes
 
+# The worker's raw live status can contain operational details. Browser code
+# obtains an allowlisted projection from the Basic-Auth-protected
+# live-access.php endpoint instead.
+<Files "live-status.json">
+  Require all denied
+</Files>
+
 RewriteEngine On
+# Session markers are server-side authorization state, never browser data.
+RewriteRule ^live-sessions(?:/|$) - [F,L,NC]
+
 # Quality reports are version-keyed and expose only the generated, read-only
 # artifacts expected by the authenticated gallery. dashboard.json is a small,
 # presentation-only projection derived from report.json and the HLS playlist.

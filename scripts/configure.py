@@ -14,13 +14,15 @@ import sys
 from urllib.parse import urlparse
 
 
-APP_VERSION = "1.4.1"
+APP_VERSION = "1.5.0"
 PIPELINE_VERSION = 6
 CONTENT_ANALYZER_BASE_VERSION = "mobileclip2-s0-configurable-v1"
 PRESETS = {"ultrafast", "superfast", "veryfast", "faster", "fast", "medium"}
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 INSTANCE_ID = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$")
+LIVE_PATH = re.compile(r"^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$")
+LIVE_USER = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,62}[A-Za-z0-9])?$")
 
 
 class ConfigError(RuntimeError):
@@ -139,6 +141,49 @@ def resolve_input_path(repo_root, config_path, configured, field, optional=False
         candidate = candidate.resolve()
     if not candidate.is_file():
         raise ConfigError("{} does not point to a readable file: {}".format(field, candidate))
+    return candidate
+
+
+def resolve_refreshable_input_path(
+    repo_root,
+    config_path,
+    configured,
+    field,
+    forbidden_root,
+    optional=False,
+):
+    """Validate a file target without freezing a renewable symlink path."""
+    if not configured:
+        if optional:
+            return None
+        raise ConfigError("{} is required".format(field))
+    candidate = Path(str(configured)).expanduser()
+    if not candidate.is_absolute():
+        from_config = config_path.parent / candidate
+        from_repo = repo_root / candidate
+        candidate = from_config if from_config.exists() else from_repo
+    candidate = Path(os.path.abspath(os.path.normpath(str(candidate))))
+    try:
+        resolved = candidate.resolve(strict=True)
+    except (OSError, RuntimeError):
+        raise ConfigError(
+            "{} does not point to a readable file: {}".format(field, candidate)
+        )
+    if not resolved.is_file():
+        raise ConfigError(
+            "{} does not point to a readable file: {}".format(field, candidate)
+        )
+    public_root = Path(forbidden_root)
+    public_roots = {public_root, public_root.resolve(strict=False)}
+    for checked in (candidate, resolved):
+        for checked_root in public_roots:
+            try:
+                checked.relative_to(checked_root)
+            except ValueError:
+                continue
+            raise ConfigError(
+                "{} must be outside install.document_root".format(field)
+            )
     return candidate
 
 
@@ -321,6 +366,117 @@ def validate(repo_root, config_path, config):
             config, "quality_analysis.failure_retry_seconds", 30, 1, 604800,
         ),
     }
+    live_enabled = bool_value(config, "live_stream.enabled", False)
+    if live_enabled and not basic_auth:
+        raise ConfigError(
+            "live_stream.enabled requires access.basic_auth so live playback stays private"
+        )
+    live_title = str(get(config, "live_stream.title", "Live now") or "").strip()
+    if not live_title or any(ord(character) < 32 for character in live_title):
+        raise ConfigError("live_stream.title must be a non-empty string without control characters")
+    live_path = str(get(config, "live_stream.stream_path", "live") or "").strip().lower()
+    if not LIVE_PATH.fullmatch(live_path):
+        raise ConfigError(
+            "live_stream.stream_path must be 1-64 lowercase letters, numbers, underscores, or hyphens"
+        )
+    live_publisher = str(
+        get(config, "live_stream.publisher_username", "obs") or ""
+    ).strip()
+    if (
+        not LIVE_USER.fullmatch(live_publisher)
+        or live_publisher.lower() in {"any", "gallery-hls", "gallery-api"}
+    ):
+        raise ConfigError(
+            "live_stream.publisher_username must be 1-64 letters, numbers, dots, underscores, or hyphens and cannot use a reserved name"
+        )
+    live_poll_seconds = int_value(
+        config, "live_stream.status_poll_seconds", 4, 2, 60,
+    )
+    live_stale_seconds = int_value(
+        config, "live_stream.stale_after_seconds", 15, 5, 300,
+    )
+    if live_stale_seconds < live_poll_seconds * 2:
+        raise ConfigError(
+            "live_stream.stale_after_seconds must be at least twice status_poll_seconds"
+        )
+    live_certificate_text = str(
+        get(config, "live_stream.tls_certificate", "") or ""
+    ).strip()
+    live_key_text = str(
+        get(config, "live_stream.tls_private_key", "") or ""
+    ).strip()
+    live_certificate = resolve_refreshable_input_path(
+        repo_root, config_path, live_certificate_text,
+        "live_stream.tls_certificate", document_root, optional=not live_enabled,
+    )
+    live_private_key = resolve_refreshable_input_path(
+        repo_root, config_path, live_key_text,
+        "live_stream.tls_private_key", document_root, optional=not live_enabled,
+    )
+    if (
+        live_enabled
+        and live_certificate.resolve(strict=True)
+        == live_private_key.resolve(strict=True)
+    ):
+        raise ConfigError(
+            "live_stream.tls_certificate and tls_private_key must be different files"
+        )
+    for live_tls_path, live_tls_field in (
+        (live_certificate, "live_stream.tls_certificate"),
+        (live_private_key, "live_stream.tls_private_key"),
+    ):
+        if live_tls_path and any(character.isspace() for character in str(live_tls_path)):
+            raise ConfigError("{} cannot contain whitespace".format(live_tls_field))
+    live_stream = {
+        "enabled": live_enabled,
+        "title": live_title,
+        "autoplay": bool_value(config, "live_stream.autoplay", True),
+        "archive": bool_value(config, "live_stream.archive", True),
+        "status_poll_seconds": live_poll_seconds,
+        "stale_after_seconds": live_stale_seconds,
+        "rtmps_port": int_value(config, "live_stream.rtmps_port", 1936, 1024, 65535),
+        "hls_port": int_value(config, "live_stream.hls_port", 8888, 1024, 65535),
+        "api_port": int_value(config, "live_stream.api_port", 9997, 1024, 65535),
+        "stream_path": live_path,
+        "publisher_username": live_publisher,
+        "tls_certificate": live_certificate,
+        "tls_private_key": live_private_key,
+        "hls_segment_seconds": int_value(
+            config, "live_stream.hls_segment_seconds", 2, 1, 10,
+        ),
+        "hls_segment_count": int_value(
+            config, "live_stream.hls_segment_count", 7, 7, 30,
+        ),
+        "max_recording_hours": int_value(
+            config, "live_stream.max_recording_hours", 12, 1, 72,
+        ),
+        "ingest_hostname": parsed_base.hostname,
+        "public_origin": "{}://{}".format(parsed_base.scheme, parsed_base.netloc),
+        "apache_host_regex": (
+            re.escape(parsed_base.hostname.lower())
+            + (
+                ":" + str(parsed_base.port)
+                if parsed_base.port
+                else r"(?::443)?"
+            )
+        ),
+        "apache_uri_regex": (
+            "^"
+            + re.escape(base_path)
+            + r"/live/[0-9a-f]{24}/"
+            + r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}[.]"
+            + r"(?:m3u8|m4s|mp4|ts)$"
+        ),
+        "system_user": (
+            "hlslive-{}-{}".format(
+                instance_id[:16], hashlib.sha256(instance_id.encode("utf-8")).hexdigest()[:6],
+            )
+        ),
+    }
+    if len({
+        live_stream["rtmps_port"], live_stream["hls_port"], live_stream["api_port"],
+    }) != 3:
+        raise ConfigError("live_stream RTMPS, HLS, and API ports must be different")
 
     profile_path = resolve_input_path(
         repo_root, config_path, str(get(config, "brand.profile_image", "") or "").strip(),
@@ -361,6 +517,7 @@ def validate(repo_root, config_path, config):
         "encoding": encoding,
         "content_analysis": content_analysis,
         "quality_analysis": quality_analysis,
+        "live_stream": live_stream,
         "cdn_provider": cdn_provider,
         "cdn_config": cdn_config,
         "profile_path": profile_path,
@@ -422,6 +579,14 @@ def render(repo_root, config_path, output_dir):
             "quality_analysis": values["gallery"]["show_quality_analysis"],
             "autoplay": values["gallery"]["autoplay"],
             "unmuted": values["gallery"]["unmuted"],
+            "live_stream": values["live_stream"]["enabled"],
+        },
+        "live": {
+            "enabled": values["live_stream"]["enabled"],
+            "title": values["live_stream"]["title"],
+            "autoplay": values["live_stream"]["autoplay"],
+            "status_poll_seconds": values["live_stream"]["status_poll_seconds"],
+            "stale_after_seconds": values["live_stream"]["stale_after_seconds"],
         },
         "gallery": {
             "page_size": values["gallery"]["page_size"],
@@ -505,6 +670,25 @@ def render(repo_root, config_path, output_dir):
     else:
         auth_block = "Require all granted"
 
+    live_proxy_rules = ""
+    live_header_rules = ""
+    if values["live_stream"]["enabled"]:
+        live_proxy_rules = """# Authenticated, same-origin live HLS proxy. The upstream listener is loopback-only
+# and requires a separate credential injected by a root-owned Apache include.
+# Apache evaluates the RewriteRule pattern before its RewriteCond, so $1 is
+# the requested session. Only the marker published for the current session
+# authorizes proxying; stale or invented session URLs fall through to 404.
+RewriteCond "%s/data/live-sessions/$1" -f
+RewriteRule ^live/([0-9a-f]{24})/([A-Za-z0-9][A-Za-z0-9._-]{0,127}\\.(?:m3u8|m4s|mp4|ts))$ http://127.0.0.1:%d/%s/$2?cookieCheck=1 [P,L,NE,QSA]
+RewriteRule ^live/ - [R=404,L]""" % (
+            apache_quote(values["document_root"]),
+            values["live_stream"]["hls_port"],
+            values["live_stream"]["stream_path"],
+        )
+        live_header_rules = """  <If "%%{REQUEST_URI} =~ m#^%s/live/.*\\.m3u8$#">
+    Header always set Cache-Control "private, no-store, max-age=0"
+  </If>""" % base_path_regex
+
     cdn_host = ""
     if values["cdn_provider"] == "bunny" and values["cdn_config"]:
         for line in values["cdn_config"].read_text(encoding="utf-8").splitlines():
@@ -537,6 +721,8 @@ def render(repo_root, config_path, output_dir):
         "HERO_TITLE": html.escape(brand["hero_title"], quote=True),
         "HERO_BODY": html.escape(brand["hero_body"], quote=True),
         "AUTH_BLOCK": auth_block,
+        "LIVE_PROXY_RULES": live_proxy_rules,
+        "LIVE_HEADER_RULES": live_header_rules,
         "PUBLIC_LANDING_RULES": public_landing_rules,
         "PUBLIC_SHARE_RULES": public_share_rules,
         "PUBLIC_FILE_PATTERN": public_file_pattern,
@@ -580,8 +766,26 @@ def render(repo_root, config_path, output_dir):
                 "SETTLE_SECONDS": values["encoding"]["settle_seconds"],
                 "FAILURE_RETRY_SECONDS": values["encoding"]["failure_retry_seconds"],
                 "CACHE_RETENTION_SECONDS": values["encoding"]["cache_retention_seconds"],
+                "LIVE_USER": values["live_stream"]["system_user"],
+                "PUBLIC_ORIGIN": values["public_origin"],
+                "LIVE_RTMPS_PORT": values["live_stream"]["rtmps_port"],
+                "LIVE_HLS_PORT": values["live_stream"]["hls_port"],
+                "LIVE_API_PORT": values["live_stream"]["api_port"],
+                "LIVE_STREAM_PATH": values["live_stream"]["stream_path"],
+                "LIVE_HLS_SEGMENT_SECONDS": values["live_stream"]["hls_segment_seconds"],
+                "LIVE_HLS_SEGMENT_COUNT": values["live_stream"]["hls_segment_count"],
+                "LIVE_MAX_RECORDING_HOURS": values["live_stream"]["max_recording_hours"],
+                "LIVE_STALE_SECONDS": values["live_stream"]["stale_after_seconds"],
+                "LIVE_ARCHIVE_ENABLED": (
+                    "true" if values["live_stream"]["archive"] else "false"
+                ),
+                "LIVE_TLS_CERTIFICATE": (
+                    str(values["live_stream"]["tls_certificate"] or "")
+                ),
+                "LIVE_TLS_PRIVATE_KEY": (
+                    str(values["live_stream"]["tls_private_key"] or "")
+                ),
             })
-
     install_payload = {
         "app_version": APP_VERSION,
         "pipeline_version": PIPELINE_VERSION,
@@ -596,6 +800,13 @@ def render(repo_root, config_path, output_dir):
         "cdn_config": str(values["cdn_config"]) if values["cdn_config"] else "",
         "content_analysis_enabled": values["content_analysis"]["enabled"],
         "quality_analysis_enabled": values["quality_analysis"]["enabled"],
+        "live_stream_enabled": values["live_stream"]["enabled"],
+        "live_stream": {
+            key: (
+                str(value) if isinstance(value, Path) else value
+            )
+            for key, value in values["live_stream"].items()
+        },
         "encoding": values["encoding"],
         "encoding_sha256": hashlib.sha256(json.dumps(
             values["encoding"], sort_keys=True, separators=(",", ":"),

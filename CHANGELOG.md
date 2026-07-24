@@ -2,6 +2,31 @@
 
 All notable changes are documented here.
 
+## 1.5.0 — 2026-07-24
+
+- Added optional private OBS ingest over RTMPS using a pinned,
+  checksum-verified MediaMTX binary and per-instance systemd services.
+- Added an authenticated same-origin live HLS proxy and a fail-closed,
+  allowlisted status/playback endpoint. Raw worker state, publisher credentials,
+  loopback HLS, and the MediaMTX API remain inaccessible to viewers.
+- Added distinct generated credentials for the loopback HLS reader and Control
+  API, with a root-only, host-scoped Apache header injector so other local
+  accounts cannot bypass gallery authentication on shared hosts.
+- Added a responsive live panel with offline, starting, live, ending, error, and
+  archive states; dedicated HLS reconnect handling; muted inline autoplay;
+  tap-for-sound/play fallback; and a dynamic LIVE NOW link from VOD pages.
+- Added optional fMP4 replay archiving with atomic handoff into `media/Live/`,
+  after which the existing scanner creates the normal VOD HLS, thumbnails,
+  metadata, tags, and quality results.
+- Added certificate/key validation and periodic private RTMPS certificate
+  refresh, generated root-only OBS credentials, live terminal status, and
+  explicit loopback/firewall boundaries.
+- Added an install-time live-service traversal check with narrowly scoped ACL
+  guidance for hosting panels that restrict a document root's parent directory.
+- Deferred VOD scanning and optional analysis while a fresh live session is
+  active, and recommended direct H.264/AAC remuxing instead of CPU-intensive
+  live transcoding.
+
 ## 1.4.1 — 2026-07-23
 
 - Brought the self-contained `report.html` artifact up to the same detailed

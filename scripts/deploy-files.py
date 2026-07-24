@@ -13,6 +13,7 @@ PRESERVE_IF_PRESENT = {
     "data/catalog.json",
     "data/content-index.json",
     "data/content-overrides.json",
+    "data/live-status.json",
     "media/PUT-VIDEOS-HERE.txt",
 }
 PRIVATE_FILES = {".share-common.php", "data/content-overrides.json"}

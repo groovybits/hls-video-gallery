@@ -8,6 +8,15 @@
   var contentIndex = { items: {}, analyzed_count: 0, pending_count: 0 };
   var qualityIndex = { items: {}, analyzed_count: 0, pending_count: 0 };
   var activeHls = null;
+  var activeLiveHls = null;
+  var activeLiveSession = "";
+  var activeLiveSource = "";
+  var liveSoundRequested = false;
+  var liveSoundSession = "";
+  var liveStatus = null;
+  var livePanel = null;
+  var liveTimer = null;
+  var liveStatusRequestId = 0;
   var mediaAccessCache = {};
   var shareLinkCache = {};
   var encodeProgress = null;
@@ -27,6 +36,13 @@
   var BRAND = CONFIG.brand || {};
   var FEATURES = CONFIG.features || {};
   var GALLERY = CONFIG.gallery || {};
+  var LIVE = CONFIG.live || CONFIG.live_stream || {};
+  if (FEATURES.live_stream && typeof FEATURES.live_stream === "object") {
+    LIVE = Object.assign({}, LIVE, FEATURES.live_stream);
+  }
+  var LIVE_ENABLED = FEATURES.live_stream === true || LIVE.enabled === true;
+  var LIVE_POLL_MS = Math.max(2000, Math.min(60000, Number(LIVE.status_poll_seconds || LIVE.poll_seconds) * 1000 || 5000));
+  var LIVE_STALE_MS = Math.max(5000, Math.min(300000, Number(LIVE.stale_after_seconds) * 1000 || 20000));
   var QUALITY_EXPLORER = window.HlsQualityExplorer || null;
   var PAGE_SIZE = Math.max(1, Number(GALLERY.page_size) || 10);
   var CONTENT_TAGS = Array.isArray(CONFIG.content_tags) ? CONFIG.content_tags : [
@@ -504,6 +520,529 @@
       activeHls.destroy();
       activeHls = null;
     }
+    destroyLivePlayer();
+  }
+
+  function liveTimestamp(value) {
+    if (!value) return 0;
+    var timestamp = new Date(value).getTime();
+    return Number.isFinite(timestamp) ? timestamp : 0;
+  }
+
+  function liveElapsed(value) {
+    var started = liveTimestamp(value);
+    if (!started) return "";
+    var seconds = Math.max(0, Math.round((Date.now() - started) / 1000));
+    if (seconds < 60) return "Live for less than a minute";
+    var hours = Math.floor(seconds / 3600);
+    var minutes = Math.floor((seconds % 3600) / 60);
+    if (hours) return "Live for " + hours + "h " + minutes + "m";
+    return "Live for " + minutes + "m";
+  }
+
+  function normalizeLiveState(value) {
+    var state = String(value || "offline").trim().toLocaleLowerCase();
+    var aliases = {
+      disabled: "offline",
+      idle: "offline",
+      stopped: "offline",
+      unavailable: "error",
+      connecting: "starting",
+      preparing: "starting",
+      publishing: "live",
+      online: "live",
+      stopping: "ending",
+      finalizing: "ending",
+      archiving: "archive",
+      processing: "archive",
+      failed: "error"
+    };
+    state = aliases[state] || state;
+    return ["offline", "starting", "live", "ending", "error", "archive"].indexOf(state) === -1 ? "error" : state;
+  }
+
+  function normalizeLiveStatus(payload) {
+    payload = payload && typeof payload === "object" ? payload : {};
+    var archiveValue = payload.archive && typeof payload.archive === "object" ? payload.archive : {};
+    var archiveState = String(
+      archiveValue.state || archiveValue.status || payload.archive_state || ""
+    ).trim().toLocaleLowerCase();
+    var state = normalizeLiveState(payload.state || payload.status);
+    if (payload.enabled === false && state !== "error") state = "offline";
+    if (state === "live" && payload.online === false) state = "offline";
+    if (
+      state === "offline" &&
+      ["saving", "finalizing", "processing", "queued", "archiving"].indexOf(archiveState) !== -1
+    ) {
+      state = "archive";
+    }
+    var freshness = liveTimestamp(payload.last_segment_at || payload.updated_at || payload.generated_at);
+    var stale = state === "live" && freshness && Date.now() - freshness > LIVE_STALE_MS;
+    if (stale) state = "error";
+    return {
+      state: state,
+      stale: Boolean(stale),
+      session_id: String(payload.session_id || payload.stream_id || payload.session || ""),
+      title: String(payload.title || LIVE.title || "Live now"),
+      message: String(payload.message || payload.note || ""),
+      updated_at: payload.updated_at || payload.generated_at || null,
+      started_at: payload.started_at || payload.published_at || null,
+      last_segment_at: payload.last_segment_at || null,
+      poster_url: String(payload.poster_url || payload.preview_url || ""),
+      hls_url: String(payload.hls_url || payload.playlist_url || ""),
+      archive: {
+        enabled: archiveValue.enabled !== false && payload.archive_enabled !== false,
+        state: archiveState,
+        video_id: String(archiveValue.video_id || payload.archive_video_id || ""),
+        title: String(archiveValue.title || ""),
+        error: String(archiveValue.error || payload.archive_error || "")
+      }
+    };
+  }
+
+  function liveIsOnAir(status) {
+    return Boolean(status && status.state === "live" && !status.stale);
+  }
+
+  function liveRouteHref() {
+    var url = new URL(window.location.href);
+    url.searchParams.delete("video");
+    url.searchParams.delete("shuffle");
+    url.hash = "live-stream";
+    return url.pathname + url.search + url.hash;
+  }
+
+  function syncLiveNowLinks() {
+    var onAir = liveIsOnAir(liveStatus);
+    document.querySelectorAll(".live-now-link").forEach(function (link) {
+      link.hidden = !onAir;
+      link.setAttribute("aria-hidden", onAir ? "false" : "true");
+      link.href = liveRouteHref();
+    });
+  }
+
+  function buildLiveNowLink() {
+    var link = el("a", "live-now-link");
+    link.href = liveRouteHref();
+    link.hidden = !liveIsOnAir(liveStatus);
+    link.setAttribute("aria-hidden", link.hidden ? "true" : "false");
+    append(link, el("span", "live-now-dot"), el("strong", "", "Live now"));
+    link.addEventListener("click", function (event) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      navigate(null, { shuffle: false });
+      window.history.replaceState({}, "", liveRouteHref());
+      window.setTimeout(function () {
+        var target = document.getElementById("live-stream");
+        if (!target) return;
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        target.focus({ preventScroll: true });
+      }, 50);
+    });
+    return link;
+  }
+
+  function setLivePlayerMessage(message) {
+    if (!livePanel) return;
+    livePanel.playerMessage.textContent = message || "";
+    livePanel.playerMessage.classList.toggle("visible", Boolean(message));
+  }
+
+  function destroyLivePlayer(preserveSound) {
+    if (activeLiveHls) {
+      activeLiveHls.destroy();
+      activeLiveHls = null;
+    }
+    activeLiveSession = "";
+    activeLiveSource = "";
+    if (!preserveSound) {
+      liveSoundRequested = false;
+      liveSoundSession = "";
+    }
+    if (livePanel && livePanel.video) {
+      livePanel.video.pause();
+      livePanel.video.removeAttribute("src");
+      livePanel.video.load();
+      livePanel.soundButton.hidden = true;
+    }
+  }
+
+  function startLivePlayback(video) {
+    if (!livePanel || video !== livePanel.video) return;
+    if (liveSoundRequested) {
+      video.muted = false;
+      video.defaultMuted = false;
+      video.volume = 1;
+      video.removeAttribute("muted");
+    } else {
+      video.muted = true;
+      video.defaultMuted = true;
+      video.volume = 0;
+      video.setAttribute("muted", "");
+    }
+    livePanel.soundButton.textContent = "Tap for sound";
+    livePanel.soundButton.hidden = liveSoundRequested;
+    if (LIVE.autoplay === false && !liveSoundRequested) {
+      livePanel.soundButton.textContent = "Tap to watch live";
+      livePanel.statusText.textContent = "Ready · tap to watch live";
+      return;
+    }
+    var playback = video.play();
+    if (playback && typeof playback.catch === "function") {
+      playback.catch(function () {
+        if (!livePanel || video !== livePanel.video) return;
+        livePanel.soundButton.textContent = "Tap to watch live";
+        livePanel.soundButton.hidden = false;
+        livePanel.statusText.textContent = "Ready · tap to watch live";
+      });
+    }
+  }
+
+  function attachLiveHlsPlayer(video, source, sessionId) {
+    var preserveSound = liveSoundRequested && liveSoundSession === sessionId;
+    destroyLivePlayer(preserveSound);
+    if (!livePanel || video !== livePanel.video || !liveIsOnAir(liveStatus)) return;
+    activeLiveSession = sessionId;
+    activeLiveSource = source;
+    var nativeHls = Boolean(video.canPlayType("application/vnd.apple.mpegurl"));
+    var applePlatform = /Apple/i.test(navigator.vendor || "") || /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+
+    if (nativeHls && applePlatform) {
+      video.src = source;
+      video.load();
+      livePanel.statusText.textContent = "Joining the live stream…";
+      startLivePlayback(video);
+      return;
+    }
+
+    if (window.Hls && window.Hls.isSupported()) {
+      var instance = new window.Hls({
+        enableWorker: true,
+        lowLatencyMode: true,
+        liveSyncDurationCount: 3,
+        liveMaxLatencyDurationCount: 7,
+        maxLiveSyncPlaybackRate: 1.5,
+        maxBufferLength: 12,
+        backBufferLength: 12,
+        manifestLoadingMaxRetry: 6,
+        levelLoadingMaxRetry: 6,
+        fragLoadingMaxRetry: 6
+      });
+      activeLiveHls = instance;
+      instance.loadSource(source);
+      instance.attachMedia(video);
+      instance.on(window.Hls.Events.MANIFEST_PARSED, function () {
+        if (activeLiveHls !== instance) return;
+        setLivePlayerMessage("");
+        livePanel.statusText.textContent = "Live stream connected";
+        startLivePlayback(video);
+      });
+      instance.on(window.Hls.Events.LEVEL_SWITCHED, function (_event, data) {
+        if (activeLiveHls !== instance || !livePanel) return;
+        var level = instance.levels[data.level];
+        livePanel.statusText.textContent = "Live" + (level && level.height ? " · " + level.height + "p" : "");
+      });
+      instance.on(window.Hls.Events.ERROR, function (_event, data) {
+        if (activeLiveHls !== instance || !data.fatal || !livePanel) return;
+        if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR) {
+          setLivePlayerMessage("The live signal was interrupted. Reconnecting…");
+          livePanel.statusText.textContent = "Reconnecting to live…";
+          window.setTimeout(function () {
+            if (activeLiveHls !== instance || activeLiveSource !== source) return;
+            instance.loadSource(source);
+            instance.startLoad(-1);
+          }, 1200);
+        } else if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+          setLivePlayerMessage("Recovering live playback…");
+          instance.recoverMediaError();
+        } else {
+          setLivePlayerMessage("Live playback stopped. Retrying shortly…");
+          instance.destroy();
+          if (activeLiveHls === instance) activeLiveHls = null;
+          activeLiveSession = "";
+          window.setTimeout(loadLiveStatus, 1800);
+        }
+      });
+      return;
+    }
+
+    if (nativeHls) {
+      video.src = source;
+      video.load();
+      livePanel.statusText.textContent = "Joining the live stream…";
+      startLivePlayback(video);
+      return;
+    }
+
+    activeLiveSession = "";
+    activeLiveSource = "";
+    livePanel.statusText.textContent = "Live playback unsupported";
+    setLivePlayerMessage("This browser does not support HLS or Media Source playback.");
+  }
+
+  function liveAccessUrl(value) {
+    var candidate = new URL(String(value || ""), window.location.href);
+    if (
+      candidate.protocol !== "https:" ||
+      candidate.origin !== window.location.origin ||
+      candidate.username ||
+      candidate.password
+    ) {
+      throw new Error("The live playback URL must use this site's secure origin");
+    }
+    return candidate.href;
+  }
+
+  function beginLiveSession(status) {
+    if (!livePanel || !liveIsOnAir(status)) return;
+    var sessionId = status.session_id;
+    if (!sessionId || !status.hls_url) {
+      livePanel.statusText.textContent = "The live stream is starting…";
+      setLivePlayerMessage("Waiting for a secure playback session…");
+      return;
+    }
+    var source;
+    try {
+      source = liveAccessUrl(status.hls_url);
+    } catch (error) {
+      activeLiveSession = "";
+      activeLiveSource = "";
+      livePanel.statusText.textContent = "Live playback is unavailable";
+      setLivePlayerMessage(error.message);
+      return;
+    }
+    if (activeLiveSession === sessionId && activeLiveSource === source) return;
+    livePanel.statusText.textContent = "Preparing secure live playback…";
+    setLivePlayerMessage("Joining the live stream…");
+    attachLiveHlsPlayer(livePanel.video, source, sessionId);
+  }
+
+  function liveDefaultMessage(status) {
+    if (status.message) return status.message;
+    if (status.stale) return "The live signal stopped updating. We are trying to reconnect.";
+    if (status.state === "starting") return "OBS is connected. The first live segments are being prepared.";
+    if (status.state === "live") return "Streaming live now.";
+    if (status.state === "ending") return "The stream has ended and the replay is being finalized.";
+    if (status.state === "archive") return "Saving the completed stream to the video library.";
+    if (status.state === "error") return "Live status could not be confirmed. Try again shortly.";
+    return "The live window will open automatically when the next stream begins.";
+  }
+
+  function updateLiveArchive(status) {
+    if (!livePanel) return;
+    var archive = status.archive || {};
+    var state = String(archive.state || "").toLocaleLowerCase();
+    var ready = ["ready", "complete", "completed"].indexOf(state) !== -1;
+    var active = ["recording", "saving", "finalizing", "processing", "queued", "archiving"].indexOf(state) !== -1;
+    var failed = ["error", "failed"].indexOf(state) !== -1 || Boolean(archive.error);
+    livePanel.archiveRow.hidden = !(ready || active || failed || status.state === "archive" || status.state === "ending");
+    livePanel.archiveLink.hidden = true;
+    if (ready && archive.video_id) {
+      var item = catalog && catalog.items.find(function (entry) { return entry.id === archive.video_id; });
+      if (item) {
+        livePanel.archiveText.textContent = "Replay ready · " + prettyVideoTitle(item.title || item.source_relative);
+        livePanel.archiveLink.textContent = "Watch replay →";
+        livePanel.archiveLink.href = routeHref(item.id, false);
+        livePanel.archiveLink.hidden = false;
+        livePanel.archiveLink.onclick = function (event) {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          navigate(item.id, { shuffle: false });
+        };
+        return;
+      }
+      livePanel.archiveText.textContent = "Replay saved · adding it to the library…";
+      return;
+    }
+    if (failed) {
+      livePanel.archiveText.textContent = archive.error || "The replay could not be saved.";
+    } else if (active || status.state === "archive" || status.state === "ending") {
+      livePanel.archiveText.textContent = "Replay in progress · it will appear in the library when ready.";
+    } else {
+      livePanel.archiveRow.hidden = true;
+    }
+  }
+
+  function updateLivePanel(status) {
+    syncLiveNowLinks();
+    if (!livePanel || !livePanel.root.isConnected) return;
+    var state = status ? status.state : "offline";
+    livePanel.root.className = "live-panel is-" + state;
+    livePanel.badge.className = "live-state-badge is-" + state;
+    livePanel.badgeText.textContent = state === "live"
+      ? "Live"
+      : (state === "starting"
+        ? "Starting"
+        : (state === "ending"
+          ? "Ending"
+          : (state === "archive" ? "Saving replay" : (state === "error" ? "Connection issue" : "Offline"))));
+    livePanel.title.textContent = status.title || LIVE.title || "Live now";
+    livePanel.summary.textContent = liveDefaultMessage(status);
+    livePanel.meta.textContent = state === "live"
+      ? [status.started_at ? "Started " + formatDate(status.started_at, true) : "", liveElapsed(status.started_at)].filter(Boolean).join(" · ")
+      : (status.updated_at ? "Updated " + formatDate(status.updated_at, true) : "");
+    livePanel.retryButton.hidden = state !== "error";
+    livePanel.stage.hidden = state !== "live" && state !== "starting";
+    var poster = status.poster_url || CONFIG.profile_image || "";
+    if (poster) livePanel.video.poster = poster;
+    else livePanel.video.removeAttribute("poster");
+
+    if (state === "live") {
+      beginLiveSession(status);
+    } else {
+      destroyLivePlayer();
+      if (state === "starting") setLivePlayerMessage("Preparing the first live segments…");
+      else setLivePlayerMessage("");
+    }
+    updateLiveArchive(status);
+  }
+
+  function buildLivePanel() {
+    var section = el("section", "live-panel is-offline");
+    section.id = "live-stream";
+    section.tabIndex = -1;
+    section.setAttribute("aria-labelledby", "live-stream-title");
+
+    var head = el("div", "live-panel-head");
+    var copy = el("div", "live-panel-copy");
+    var badge = el("span", "live-state-badge is-offline");
+    var badgeText = el("span", "", "Checking live");
+    append(badge, el("i", "live-state-dot"), badgeText);
+    var title = el("h2", "", LIVE.title || "Live now");
+    title.id = "live-stream-title";
+    var summary = el("p", "", "Checking whether a stream is live…");
+    summary.setAttribute("aria-live", "polite");
+    append(copy, badge, title, summary);
+    var meta = el("p", "live-panel-meta", "");
+    append(head, copy, meta);
+
+    var stage = el("div", "live-stage");
+    stage.hidden = true;
+    var video = el("video", "live-video");
+    video.controls = true;
+    video.autoplay = LIVE.autoplay !== false;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.setAttribute("muted", "");
+    video.setAttribute("crossorigin", "anonymous");
+    video.setAttribute("aria-label", "Live video stream");
+    var playerMessage = el("div", "live-player-message");
+    playerMessage.setAttribute("role", "status");
+    var soundButton = el("button", "live-sound-button", "Tap for sound");
+    soundButton.type = "button";
+    soundButton.hidden = true;
+    soundButton.addEventListener("click", function () {
+      liveSoundRequested = true;
+      liveSoundSession = activeLiveSession;
+      video.muted = false;
+      video.defaultMuted = false;
+      video.volume = 1;
+      video.removeAttribute("muted");
+      var playback = video.play();
+      if (playback && typeof playback.catch === "function") {
+        playback.catch(function () {
+          soundButton.textContent = "Tap to watch live";
+          soundButton.hidden = false;
+        });
+      }
+    });
+    append(stage, video, playerMessage, soundButton);
+
+    var foot = el("div", "live-panel-foot");
+    var statusText = el("span", "live-player-status", "Live player standing by");
+    var retryButton = el("button", "live-retry-button", "Check again");
+    retryButton.type = "button";
+    retryButton.hidden = true;
+    retryButton.addEventListener("click", loadLiveStatus);
+    append(foot, statusText, retryButton);
+
+    var archiveRow = el("div", "live-archive-row");
+    archiveRow.hidden = true;
+    var archiveText = el("span", "", "");
+    var archiveLink = el("a", "live-replay-link", "Watch replay →");
+    archiveLink.hidden = true;
+    append(archiveRow, archiveText, archiveLink);
+    append(section, head, stage, foot, archiveRow);
+
+    livePanel = {
+      root: section,
+      badge: badge,
+      badgeText: badgeText,
+      title: title,
+      summary: summary,
+      meta: meta,
+      stage: stage,
+      video: video,
+      playerMessage: playerMessage,
+      soundButton: soundButton,
+      statusText: statusText,
+      retryButton: retryButton,
+      archiveRow: archiveRow,
+      archiveText: archiveText,
+      archiveLink: archiveLink
+    };
+    video.addEventListener("playing", function () {
+      if (!livePanel || video !== livePanel.video) return;
+      setLivePlayerMessage("");
+      livePanel.statusText.textContent = video.muted ? "Live · tap for sound" : "Live with sound";
+      livePanel.soundButton.textContent = "Tap for sound";
+      livePanel.soundButton.hidden = !video.muted;
+    });
+    video.addEventListener("volumechange", function () {
+      if (!livePanel || video !== livePanel.video || video.paused) return;
+      liveSoundRequested = !video.muted && video.volume > 0;
+      liveSoundSession = liveSoundRequested ? activeLiveSession : "";
+      livePanel.statusText.textContent = video.muted ? "Live · tap for sound" : "Live with sound";
+      livePanel.soundButton.hidden = !video.muted;
+    });
+    video.addEventListener("waiting", function () {
+      if (livePanel && video === livePanel.video) livePanel.statusText.textContent = "Catching up to live…";
+    });
+    video.addEventListener("stalled", function () {
+      if (livePanel && video === livePanel.video) setLivePlayerMessage("The live signal is buffering…");
+    });
+    video.addEventListener("error", function () {
+      if (!livePanel || video !== livePanel.video || activeLiveHls) return;
+      livePanel.statusText.textContent = "Reconnecting to live…";
+      setLivePlayerMessage("Live playback was interrupted. Retrying…");
+      activeLiveSession = "";
+      activeLiveSource = "";
+      window.setTimeout(loadLiveStatus, 1500);
+    });
+    return section;
+  }
+
+  function loadLiveStatus() {
+    if (!LIVE_ENABLED) return Promise.resolve();
+    var requestId = ++liveStatusRequestId;
+    return fetch("live-access.php?_=" + Date.now(), { cache: "no-store", credentials: "same-origin" })
+      .then(function (response) {
+        if (!response.ok) throw new Error("Live status returned " + response.status);
+        return response.json();
+      })
+      .then(function (payload) {
+        if (requestId !== liveStatusRequestId) return;
+        liveStatus = normalizeLiveStatus(payload);
+        updateLivePanel(liveStatus);
+      })
+      .catch(function () {
+        if (requestId !== liveStatusRequestId) return;
+        var lastUpdate = liveTimestamp(liveStatus && (liveStatus.last_segment_at || liveStatus.updated_at));
+        var recentlyLive = liveIsOnAir(liveStatus) && lastUpdate && Date.now() - lastUpdate <= LIVE_STALE_MS;
+        if (recentlyLive && (activeLiveHls || activeLiveSource)) {
+          if (livePanel && livePanel.root.isConnected) {
+            livePanel.statusText.textContent = "Live · status check delayed";
+          }
+          return;
+        }
+        liveStatus = normalizeLiveStatus({
+          state: "error",
+          message: "Live status is temporarily unavailable. The gallery will keep checking."
+        });
+        updateLivePanel(liveStatus);
+      });
   }
 
   function showError(title, message) {
@@ -1707,6 +2246,11 @@
     document.title = brandText("gallery_name", "Video Gallery");
     app.replaceChildren();
     app.appendChild(buildHero(catalog.items));
+    if (LIVE_ENABLED) {
+      var initialLivePanel = buildLivePanel();
+      app.appendChild(initialLivePanel);
+      updateLivePanel(liveStatus || normalizeLiveStatus({ state: "offline" }));
+    }
 
     if (!catalog.items.length) {
       var empty = el("section", "empty-state");
@@ -3473,6 +4017,9 @@
       event.preventDefault();
       navigate(null, { shuffle: false });
     });
+    var primaryActions = el("div", "detail-primary-actions");
+    primaryActions.appendChild(back);
+    if (LIVE_ENABLED) primaryActions.appendChild(buildLiveNowLink());
 
     var sequenceNote = el("div", "detail-sequence");
     append(sequenceNote,
@@ -3507,7 +4054,7 @@
       return link;
     }
     append(steps, buildStep(-1, "Previous"), buildStep(1, "Next"));
-    append(navigation, back, sequenceNote, steps);
+    append(navigation, primaryActions, sequenceNote, steps);
     return navigation;
   }
 
@@ -3749,8 +4296,13 @@
     if (catalogTimer) window.clearInterval(catalogTimer);
     if (contentIndexTimer) window.clearInterval(contentIndexTimer);
     if (qualityIndexTimer) window.clearInterval(qualityIndexTimer);
+    if (liveTimer) window.clearInterval(liveTimer);
   });
   loadLibraryStateFromUrl();
+  if (LIVE_ENABLED) {
+    loadLiveStatus();
+    liveTimer = window.setInterval(loadLiveStatus, LIVE_POLL_MS);
+  }
   if (FEATURES.encoder_status) {
     loadEncodingProgress();
     telemetryTimer = window.setInterval(loadEncodingProgress, 5000);

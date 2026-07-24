@@ -254,7 +254,34 @@ def process_cmdlines():
     return values
 
 
+def live_stream_active(root):
+    status = load_json(root / "data" / "live-status.json", {})
+    if (
+        not isinstance(status, dict)
+        or status.get("enabled") is not True
+        or str(status.get("state") or "").lower()
+        not in {"starting", "live", "ending", "stopping"}
+    ):
+        return False
+    updated = status.get("updated_at")
+    try:
+        if isinstance(updated, str):
+            updated_epoch = datetime.fromisoformat(
+                updated.replace("Z", "+00:00")
+            ).timestamp()
+        else:
+            updated_epoch = float(updated)
+        timeout = min(120.0, max(5.0, number(
+            status.get("heartbeat_timeout_seconds"), 30.0
+        )))
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return -30 <= time.time() - updated_epoch <= timeout
+
+
 def active_resource_reason(root):
+    if live_stream_active(root):
+        return "live streaming is active"
     root_text = str(root)
     for command in process_cmdlines():
         if "content_analyzer.py" in command and root_text in command:

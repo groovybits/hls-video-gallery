@@ -125,6 +125,31 @@ def load_json(path, fallback):
         return fallback
 
 
+def live_stream_active(data_root):
+    status = load_json(data_root / "live-status.json", {})
+    if (
+        not isinstance(status, dict)
+        or status.get("enabled") is not True
+        or str(status.get("state") or "").lower()
+        not in {"starting", "live", "ending", "stopping"}
+    ):
+        return False
+    updated = status.get("updated_at")
+    try:
+        if isinstance(updated, str):
+            updated_epoch = datetime.fromisoformat(
+                updated.replace("Z", "+00:00")
+            ).timestamp()
+        else:
+            updated_epoch = float(updated)
+        timeout = min(120.0, max(5.0, float(
+            status.get("heartbeat_timeout_seconds", 30)
+        )))
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return -30 <= time.time() - updated_epoch <= timeout
+
+
 def atomic_write_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     handle = tempfile.NamedTemporaryFile(
@@ -401,7 +426,9 @@ def main():
 
         maximum_load = float(os.environ.get("VIDEO_ANALYZER_MAX_LOAD", "1.50"))
         if not arguments.ignore_busy:
-            if encoder_active(root):
+            if live_stream_active(data_root):
+                reason = "live streaming is active"
+            elif encoder_active(root):
                 reason = "video encoding is active"
             elif os.getloadavg()[0] > maximum_load:
                 reason = "one-minute load {:.2f} exceeds {:.2f}".format(os.getloadavg()[0], maximum_load)
@@ -423,9 +450,13 @@ def main():
         run_started_at = utc_iso(run_started_epoch)
         batch_items = pending[:run_batch_size]
         for batch_offset, item in enumerate(batch_items):
-            if processed and not arguments.ignore_busy and encoder_active(root):
-                print("DEFER: video encoding started; leaving the remaining analysis queue untouched")
-                break
+            if processed and not arguments.ignore_busy:
+                if live_stream_active(data_root):
+                    print("DEFER: live streaming started; leaving the remaining analysis queue untouched")
+                    break
+                if encoder_active(root):
+                    print("DEFER: video encoding started; leaving the remaining analysis queue untouched")
+                    break
             item_id = item["id"]
             item_started_epoch = time.time()
             item_started_at = utc_iso(item_started_epoch)

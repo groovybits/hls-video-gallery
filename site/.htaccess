@@ -7,6 +7,8 @@ RewriteCond %{HTTPS} !=on
 RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
 RewriteRule ^ https://@@HTTPS_HOST@@%{REQUEST_URI} [R=301,L,NE]
 
+@@LIVE_PROXY_RULES@@
+
 # Clean, opaque one-video share URLs. The token is validated by share.php.
 RewriteRule ^watch/([^/]+)/?$ share.php?t=$1 [END,QSA]
 
@@ -36,7 +38,9 @@ RewriteRule ^watch/([^/]+)/?$ share.php?t=$1 [END,QSA]
   Header always set Cross-Origin-Resource-Policy "same-origin"
   Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:@@CSP_CDN@@; media-src 'self' blob:@@CSP_CDN@@; connect-src 'self'@@CSP_CDN@@; worker-src 'self' blob:"
 
-  <FilesMatch "^(?:share|share-media|share-image)\.php$">
+@@LIVE_HEADER_RULES@@
+
+  <FilesMatch "^(?:live-access|share|share-media|share-image)\.php$">
     Header always set Cache-Control "no-store, max-age=0"
     Header always set Referrer-Policy "no-referrer"
   </FilesMatch>

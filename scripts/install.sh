@@ -85,16 +85,86 @@ cdn_provider="$(value cdn_provider)"
 cdn_config="$(value cdn_config)"
 analysis_enabled="$(value content_analysis_enabled)"
 quality_enabled="$(value quality_analysis_enabled)"
+live_enabled="$(value live_stream_enabled)"
 app_version="$(value app_version)"
 pipeline_version="$(value pipeline_version)"
 config_sha="$(value config_sha256)"
 encoding_sha="$(value encoding_sha256)"
+live_user="$(value live_stream.system_user)"
+live_publisher="$(value live_stream.publisher_username)"
+live_ingest_hostname="$(value live_stream.ingest_hostname)"
+live_rtmps_port="$(value live_stream.rtmps_port)"
+live_tls_certificate="$(value live_stream.tls_certificate)"
+live_tls_private_key="$(value live_stream.tls_private_key)"
+live_apache_host_regex="$(value live_stream.apache_host_regex)"
+live_apache_uri_regex="$(value live_stream.apache_uri_regex)"
+live_hls_user="gallery-hls"
+live_api_user="gallery-api"
+apache_live_conf=""
+apache_live_enabled_link=""
+apache_live_expected_link_target=""
+apache_include_registry=""
+apache_service=""
+apache_reload_required=false
 
 quality_source_dir="$repo_root/tools/quality-analyzer"
 quality_source_binary="$quality_source_dir/hls-quality-analyzer"
 quality_install_binary="/usr/local/libexec/hls-video-gallery/hls-quality-analyzer"
 quality_renderer_source_binary="$quality_source_dir/hls-quality-report-renderer"
 quality_renderer_install_binary="/usr/local/libexec/hls-video-gallery/hls-quality-report-renderer"
+
+read_private_env_value() {
+    local path="$1"
+    local key="$2"
+    [[ -f "$path" && ! -L "$path" ]] || return 0
+    awk -F= -v wanted="$key" '
+        $1 == wanted {
+            print substr($0, index($0, "=") + 1)
+            exit
+        }
+    ' "$path"
+}
+
+resolve_apache_layout() {
+    local filename="hls-gallery-${instance_id}-live-auth.conf"
+    if [[ -f /etc/httpd/conf/extra/httpd-includes.conf ]]; then
+        apache_live_conf="/etc/httpd/conf/extra/$filename"
+        apache_live_enabled_link=""
+        apache_live_expected_link_target=""
+        apache_include_registry="/etc/httpd/conf/extra/httpd-includes.conf"
+        apache_service="httpd"
+    elif [[ -d /etc/httpd/conf.d ]]; then
+        apache_live_conf="/etc/httpd/conf.d/$filename"
+        apache_live_enabled_link=""
+        apache_live_expected_link_target=""
+        apache_include_registry=""
+        apache_service="httpd"
+    elif [[ -d /etc/apache2/conf-available && -d /etc/apache2/conf-enabled ]]; then
+        apache_live_conf="/etc/apache2/conf-available/$filename"
+        apache_live_enabled_link="/etc/apache2/conf-enabled/$filename"
+        apache_live_expected_link_target="../conf-available/$filename"
+        apache_include_registry=""
+        apache_service="apache2"
+    else
+        echo "Live streaming requires a supported Apache configuration include directory." >&2
+        echo "Expected Apache conf.d, DirectAdmin httpd-includes.conf, or apache2 conf-available." >&2
+        exit 1
+    fi
+}
+
+apache_configtest() {
+    if command -v apachectl >/dev/null 2>&1; then
+        apachectl configtest
+    elif command -v apache2ctl >/dev/null 2>&1; then
+        apache2ctl configtest
+    elif command -v httpd >/dev/null 2>&1; then
+        httpd -t
+    else
+        echo "Live streaming requires apachectl, apache2ctl, or httpd for configuration validation." >&2
+        return 1
+    fi
+}
+
 if [[ "$quality_enabled" == "true" ]]; then
     for command in make c++; do
         command -v "$command" >/dev/null 2>&1 || {
@@ -120,6 +190,13 @@ fi
 site_group="$(id -gn "$site_owner")"
 marker="$target/.hls-video-gallery"
 
+live_service="hls-gallery-${instance_id}-live.service"
+live_status_service="hls-gallery-${instance_id}-live-status.service"
+live_archive_service="hls-gallery-${instance_id}-live-archive.service"
+live_archive_path="hls-gallery-${instance_id}-live-archive.path"
+live_cert_service="hls-gallery-${instance_id}-live-cert.service"
+live_cert_timer="hls-gallery-${instance_id}-live-cert.timer"
+
 if [[ -d "$target" ]] && [[ -n "$(find "$target" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]] && [[ ! -f "$marker" ]]; then
     echo "Refusing to overwrite a nonempty directory not created by HLS Video Gallery:" >&2
     echo "$target" >&2
@@ -136,8 +213,42 @@ if [[ -f "$marker" ]]; then
     fi
 fi
 
+if [[ "$live_enabled" == "true" ]]; then
+    for command in curl runuser sha256sum tar useradd usermod; do
+        command -v "$command" >/dev/null 2>&1 || {
+            echo "Live streaming is enabled but a required command is missing: $command" >&2
+            echo "Run scripts/install-dependencies.sh, then retry." >&2
+            exit 1
+        }
+    done
+    resolve_apache_layout
+    if id "$live_user" >/dev/null 2>&1; then
+        live_shell="$(getent passwd "$live_user" | awk -F: '{ print $7; exit }')"
+        case "$(basename -- "$live_shell")" in
+            nologin|false) ;;
+            *)
+                echo "Refusing to reuse '$live_user': the existing account has a login shell." >&2
+                exit 1
+                ;;
+        esac
+    else
+        nologin_shell="$(command -v nologin 2>/dev/null || true)"
+        [[ -n "$nologin_shell" ]] || nologin_shell="/bin/false"
+        useradd --system --user-group --no-create-home \
+            --home-dir /nonexistent --shell "$nologin_shell" "$live_user"
+    fi
+    usermod -a -G "$site_group" "$live_user"
+    live_group="$(id -gn "$live_user")"
+fi
+
 install -d -m 0755 -o "$site_owner" -g "$site_group" "$target"
 install -d -m 0750 -o root -g "$site_group" "$private_dir"
+if [[ "$live_enabled" == "true" ]]; then
+    install -d -m 2770 -o "$live_user" -g "$site_group" \
+        "$private_dir/live-recordings" "$private_dir/live-archive-queue"
+    install -d -m 0755 -o "$site_owner" -g "$site_group" \
+        "$target/media/Live"
+fi
 
 users_file="$(dirname -- "$config_path")/users.txt"
 htpasswd_path="$private_dir/users.htpasswd"
@@ -207,14 +318,173 @@ python3 "$script_dir/deploy-files.py" \
     --target "$target" \
     --owner "$site_owner"
 
+if [[ "$live_enabled" == "true" ]] \
+    && ! runuser -u "$live_user" -- test -r "$target/_tools/live_ingest.py"; then
+    echo "The live service account '$live_user' cannot traverse the configured document root." >&2
+    echo "Grant execute-only traversal on any restrictive parent directory, then retry." >&2
+    echo "See the live-service permission troubleshooting section in docs/OPERATIONS.md." >&2
+    exit 1
+fi
+
 install -d -m 0755 -o root -g root /usr/local/libexec/hls-video-gallery
 install -m 0755 -o root -g root \
     "$script_dir/prepare-media-permissions.py" \
     /usr/local/libexec/hls-video-gallery/prepare-media-permissions.py
+install -m 0755 -o root -g root \
+    "$script_dir/sync-live-certificate.py" \
+    /usr/local/libexec/hls-video-gallery/sync-live-certificate.py
 if [[ "$quality_enabled" == "true" ]]; then
     install -m 0755 -o root -g root "$quality_source_binary" "$quality_install_binary"
     install -m 0755 -o root -g root \
         "$quality_renderer_source_binary" "$quality_renderer_install_binary"
+fi
+
+if [[ "$live_enabled" == "true" ]]; then
+    mediamtx_binary="/usr/local/libexec/hls-video-gallery/mediamtx"
+    mediamtx_ready=false
+    if [[ -x "$mediamtx_binary" ]] \
+        && "$mediamtx_binary" --version 2>&1 | grep -Eq '(^|[[:space:]])v?1[.]19[.]3($|[[:space:]])'; then
+        mediamtx_ready=true
+    fi
+    if ! $mediamtx_ready; then
+        "$script_dir/install-mediamtx.sh" --destination "$mediamtx_binary"
+    fi
+
+    live_env="$private_dir/live.env"
+    live_password="$(read_private_env_value "$live_env" LIVE_PUBLISH_PASSWORD)"
+    live_hls_password="$(read_private_env_value "$live_env" LIVE_HLS_PASSWORD)"
+    live_api_password="$(read_private_env_value "$live_env" LIVE_API_PASSWORD)"
+    if [[ ! "$live_password" =~ ^[0-9a-f]{64}$ ]]; then
+        live_password="$(openssl rand -hex 32)"
+    fi
+    if [[ ! "$live_hls_password" =~ ^[0-9a-f]{64}$ ]]; then
+        live_hls_password="$(openssl rand -hex 32)"
+    fi
+    if [[ ! "$live_api_password" =~ ^[0-9a-f]{64}$ ]]; then
+        live_api_password="$(openssl rand -hex 32)"
+    fi
+    if [[ "$live_password" == "$live_hls_password" \
+        || "$live_password" == "$live_api_password" \
+        || "$live_hls_password" == "$live_api_password" ]]; then
+        echo "Refusing to install repeated live publisher, HLS, or API credentials." >&2
+        exit 1
+    fi
+
+    live_env_tmp="$(mktemp)"
+    printf 'LIVE_PUBLISH_USER=%s\nLIVE_PUBLISH_PASSWORD=%s\nLIVE_HLS_PASSWORD=%s\nLIVE_API_PASSWORD=%s\nLIVE_TLS_CERT=%s/live-tls/live-server.crt\nLIVE_TLS_KEY=%s/live-tls/live-server.key\n' \
+        "$live_publisher" "$live_password" "$live_hls_password" \
+        "$live_api_password" "$private_dir" "$private_dir" >"$live_env_tmp"
+    install -m 0640 -o root -g "$live_group" "$live_env_tmp" "$live_env"
+    rm -f -- "$live_env_tmp"
+
+    live_status_env_tmp="$(mktemp)"
+    printf 'LIVE_API_USER=%s\nLIVE_API_PASSWORD=%s\n' \
+        "$live_api_user" "$live_api_password" >"$live_status_env_tmp"
+    install -m 0640 -o root -g "$site_group" \
+        "$live_status_env_tmp" "$private_dir/live-status.env"
+    rm -f -- "$live_status_env_tmp"
+
+    live_obs_tmp="$(mktemp)"
+    printf 'HLS Video Gallery OBS settings\n\nService: Custom\nServer: rtmps://%s:%s/%s?user=%s&pass=%s\nStream Key: leave empty\n\nKeep this file private. The Server value contains the publisher password.\n' \
+        "$live_ingest_hostname" "$live_rtmps_port" "$(value live_stream.stream_path)" \
+        "$live_publisher" "$live_password" >"$live_obs_tmp"
+    install -m 0600 -o root -g root "$live_obs_tmp" "$private_dir/live-obs.txt"
+    rm -f -- "$live_obs_tmp"
+
+    live_hls_authorization="$(
+        printf '%s' "${live_hls_user}:${live_hls_password}" \
+            | openssl base64 -A
+    )"
+    apache_live_tmp="$(mktemp)"
+    printf '%s\n' \
+        "# Generated by HLS Video Gallery. Contains a private upstream credential." \
+        "RequestHeader set Authorization \"Basic ${live_hls_authorization}\" \"expr=tolower(req_novary('Host')) =~ m#^${live_apache_host_regex}\$# && %{REQUEST_URI} =~ m#${live_apache_uri_regex}#\"" \
+        >"$apache_live_tmp"
+
+    apache_backup=""
+    apache_registry_backup=""
+    apache_registry_changed=false
+    apache_had_previous=false
+    if [[ -e "$apache_live_conf" || -L "$apache_live_conf" ]]; then
+        if [[ ! -f "$apache_live_conf" || -L "$apache_live_conf" ]]; then
+            rm -f -- "$apache_live_tmp"
+            echo "Refusing to replace unexpected Apache include: $apache_live_conf" >&2
+            exit 1
+        fi
+        apache_backup="$(mktemp)"
+        cp -p -- "$apache_live_conf" "$apache_backup"
+        apache_had_previous=true
+    fi
+    if [[ -n "$apache_include_registry" ]]; then
+        if [[ ! -f "$apache_include_registry" || -L "$apache_include_registry" ]]; then
+            rm -f -- "$apache_live_tmp" "$apache_backup"
+            echo "Refusing to edit unexpected Apache include registry: $apache_include_registry" >&2
+            exit 1
+        fi
+        apache_registry_backup="$(mktemp)"
+        cp -p -- "$apache_include_registry" "$apache_registry_backup"
+    fi
+    apache_link_had_previous=false
+    if [[ -n "$apache_live_enabled_link" \
+        && ( -e "$apache_live_enabled_link" || -L "$apache_live_enabled_link" ) ]]; then
+        if [[ ! -L "$apache_live_enabled_link" ]]; then
+            rm -f -- \
+                "$apache_live_tmp" "$apache_backup" "$apache_registry_backup"
+            echo "Refusing to replace unexpected Apache enabled include: $apache_live_enabled_link" >&2
+            exit 1
+        fi
+        apache_link_previous_target="$(readlink -- "$apache_live_enabled_link")"
+        if [[ "$apache_link_previous_target" != "$apache_live_expected_link_target" ]]; then
+            rm -f -- \
+                "$apache_live_tmp" "$apache_backup" "$apache_registry_backup"
+            echo "Refusing unexpected Apache enabled-link target: $apache_live_enabled_link" >&2
+            exit 1
+        fi
+        apache_link_had_previous=true
+    fi
+    apache_link_created=false
+    install -m 0600 -o root -g root "$apache_live_tmp" "$apache_live_conf"
+    rm -f -- "$apache_live_tmp"
+    if [[ -n "$apache_live_enabled_link" ]]; then
+        if ! $apache_link_had_previous; then
+            ln -s "$apache_live_expected_link_target" "$apache_live_enabled_link"
+            apache_link_created=true
+        fi
+    fi
+    if [[ -n "$apache_include_registry" ]] \
+        && ! grep -Fqx "Include \"$apache_live_conf\"" "$apache_include_registry"; then
+        printf '\nInclude "%s"\n' "$apache_live_conf" >>"$apache_include_registry"
+        apache_registry_changed=true
+    fi
+    if ! apache_configtest; then
+        if $apache_had_previous; then
+            cp -p -- "$apache_backup" "$apache_live_conf"
+        else
+            rm -f -- "$apache_live_conf"
+        fi
+        if $apache_link_created; then
+            rm -f -- "$apache_live_enabled_link"
+        fi
+        if $apache_registry_changed; then
+            cp -p -- "$apache_registry_backup" "$apache_include_registry"
+        fi
+        rm -f -- "$apache_backup" "$apache_registry_backup"
+        echo "Apache rejected the private live-auth include; the previous configuration was restored." >&2
+        exit 1
+    fi
+    rm -f -- "$apache_backup" "$apache_registry_backup"
+    apache_reload_required=true
+    unset live_hls_authorization live_hls_password live_api_password
+
+    install -d -m 0750 -o root -g "$live_group" "$private_dir/live-tls"
+    /usr/local/libexec/hls-video-gallery/sync-live-certificate.py \
+        --certificate "$live_tls_certificate" \
+        --key "$live_tls_private_key" \
+        --destination-dir "$private_dir/live-tls" \
+        --owner "$live_user"
+    chown "$site_owner:$site_group" "$target/data/live-status.json"
+    chmod 0600 "$target/data/live-status.json"
+    unset live_password
 fi
 
 marker_tmp="$(mktemp)"
@@ -263,6 +533,108 @@ elif systemctl list-unit-files "$bunny_service" --no-legend 2>/dev/null | grep -
     systemctl disable --now "$bunny_service" >/dev/null 2>&1 || true
 fi
 
+if [[ "$live_enabled" == "true" ]]; then
+    install_unit hls-gallery-live.service "$live_service"
+    install_unit hls-gallery-live-status.service "$live_status_service"
+    install_unit hls-gallery-live-archive.service "$live_archive_service"
+    install_unit hls-gallery-live-archive.path "$live_archive_path"
+    install_unit hls-gallery-live-cert.service "$live_cert_service"
+    install_unit hls-gallery-live-cert.timer "$live_cert_timer"
+else
+    if [[ -d /etc/httpd/conf.d \
+        || -f /etc/httpd/conf/extra/httpd-includes.conf \
+        || ( -d /etc/apache2/conf-available && -d /etc/apache2/conf-enabled ) ]]; then
+        resolve_apache_layout
+        apache_backup=""
+        apache_registry_backup=""
+        apache_registry_changed=false
+        apache_had_previous=false
+        apache_link_had_previous=false
+        apache_link_previous_target=""
+        if [[ -e "$apache_live_conf" || -L "$apache_live_conf" ]]; then
+            if [[ ! -f "$apache_live_conf" || -L "$apache_live_conf" ]]; then
+                echo "Refusing to remove unexpected Apache include: $apache_live_conf" >&2
+                exit 1
+            fi
+            apache_backup="$(mktemp)"
+            cp -p -- "$apache_live_conf" "$apache_backup"
+            apache_had_previous=true
+        fi
+        if [[ -n "$apache_include_registry" ]]; then
+            if [[ ! -f "$apache_include_registry" || -L "$apache_include_registry" ]]; then
+                rm -f -- "$apache_backup"
+                echo "Refusing to edit unexpected Apache include registry: $apache_include_registry" >&2
+                exit 1
+            fi
+            apache_registry_backup="$(mktemp)"
+            cp -p -- "$apache_include_registry" "$apache_registry_backup"
+        fi
+        if [[ -n "$apache_live_enabled_link" \
+            && ( -e "$apache_live_enabled_link" || -L "$apache_live_enabled_link" ) ]]; then
+            if [[ ! -L "$apache_live_enabled_link" ]]; then
+                rm -f -- "$apache_backup" "$apache_registry_backup"
+                echo "Refusing to remove unexpected Apache enabled include: $apache_live_enabled_link" >&2
+                exit 1
+            fi
+            apache_link_previous_target="$(readlink -- "$apache_live_enabled_link")"
+            if [[ "$apache_link_previous_target" != "$apache_live_expected_link_target" ]]; then
+                rm -f -- "$apache_backup" "$apache_registry_backup"
+                echo "Refusing unexpected Apache enabled-link target: $apache_live_enabled_link" >&2
+                exit 1
+            fi
+            apache_link_had_previous=true
+        fi
+        if [[ -n "$apache_include_registry" ]]; then
+            apache_registry_tmp="$(mktemp)"
+            grep -Fvx "Include \"$apache_live_conf\"" \
+                "$apache_include_registry" >"$apache_registry_tmp" || true
+            if ! cmp -s "$apache_registry_tmp" "$apache_include_registry"; then
+                cp -- "$apache_registry_tmp" "$apache_include_registry"
+                apache_registry_changed=true
+            fi
+            rm -f -- "$apache_registry_tmp"
+        fi
+        if $apache_link_had_previous; then
+            rm -f -- "$apache_live_enabled_link"
+        fi
+        rm -f -- "$apache_live_conf"
+        if { $apache_had_previous || $apache_registry_changed \
+            || $apache_link_had_previous; } \
+            && ! apache_configtest; then
+            if $apache_had_previous; then
+                cp -p -- "$apache_backup" "$apache_live_conf"
+            fi
+            if $apache_registry_changed; then
+                cp -p -- "$apache_registry_backup" "$apache_include_registry"
+            fi
+            if $apache_link_had_previous; then
+                ln -s "$apache_link_previous_target" "$apache_live_enabled_link"
+            fi
+            rm -f -- "$apache_backup" "$apache_registry_backup"
+            echo "Apache rejected removal of the previous live-auth include; it was restored." >&2
+            exit 1
+        fi
+        if $apache_had_previous || $apache_registry_changed \
+            || $apache_link_had_previous; then
+            apache_reload_required=true
+        fi
+        rm -f -- "$apache_backup" "$apache_registry_backup"
+    fi
+    rm -f -- \
+        "$private_dir/live.env" "$private_dir/live-status.env" \
+        "$private_dir/live-obs.txt"
+    systemctl disable --now \
+        "$live_status_service" "$live_service" "$live_archive_path" \
+        "$live_cert_timer" >/dev/null 2>&1 || true
+    rm -f -- \
+        "/etc/systemd/system/$live_service" \
+        "/etc/systemd/system/$live_status_service" \
+        "/etc/systemd/system/$live_archive_service" \
+        "/etc/systemd/system/$live_archive_path" \
+        "/etc/systemd/system/$live_cert_service" \
+        "/etc/systemd/system/$live_cert_timer"
+fi
+
 ln -sfn "$target/_tools/status_cli.py" "/usr/local/bin/hls-gallery-status-${instance_id}"
 ln -sfn "$target/_tools/quality_analyzer.py" "/usr/local/bin/hls-gallery-quality-status-${instance_id}"
 if [[ "$quality_enabled" == "true" ]]; then
@@ -277,6 +649,15 @@ else
         rm -f -- "$status_link"
     fi
 fi
+if [[ "$live_enabled" == "true" ]]; then
+    ln -sfn "$target/_tools/live_status.py" \
+        "/usr/local/bin/hls-gallery-live-status-${instance_id}"
+else
+    live_status_link="/usr/local/bin/hls-gallery-live-status-${instance_id}"
+    if [[ -L "$live_status_link" && "$(readlink "$live_status_link")" == "$target/_tools/live_status.py" ]]; then
+        rm -f -- "$live_status_link"
+    fi
+fi
 
 if command -v restorecon >/dev/null 2>&1; then
     restorecon -RF "$target" "$private_dir" >/dev/null 2>&1 || true
@@ -284,6 +665,9 @@ fi
 
 systemctl daemon-reload
 if $start_services; then
+    if $apache_reload_required; then
+        systemctl reload "$apache_service"
+    fi
     systemctl enable --now "$media_permission_path" "$media_permission_timer"
     systemctl start "$media_permission_service"
     systemctl enable --now "$monitor_service" "$scan_timer"
@@ -308,6 +692,15 @@ if $start_services; then
         systemctl disable --now "$quality_timer" >/dev/null 2>&1 || true
         systemctl stop "$quality_service" >/dev/null 2>&1 || true
     fi
+    if [[ "$live_enabled" == "true" ]]; then
+        systemctl enable "$live_service" "$live_status_service" \
+            "$live_archive_path" "$live_cert_timer"
+        systemctl restart "$live_service"
+        systemctl restart "$live_status_service"
+        systemctl start "$live_archive_path" "$live_cert_timer"
+    fi
+elif $apache_reload_required; then
+    echo "Apache live-auth configuration changed; reload $apache_service before starting live playback."
 fi
 
 echo
@@ -317,5 +710,9 @@ echo "Media directory: $target/media"
 echo "Status: hls-gallery-status-${instance_id} --watch"
 if [[ "$quality_enabled" == "true" ]]; then
     echo "Quality status: hls-gallery-quality-status-${instance_id} --watch"
+fi
+if [[ "$live_enabled" == "true" ]]; then
+    echo "Live status: hls-gallery-live-status-${instance_id} --watch"
+    echo "OBS settings: sudo cat $private_dir/live-obs.txt"
 fi
 echo "Encoder log: journalctl -fu $scan_service"

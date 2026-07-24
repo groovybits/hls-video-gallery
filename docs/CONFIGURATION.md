@@ -142,6 +142,69 @@ even if the host has more processors. See
 [Objective quality analysis](QUALITY_ANALYSIS.md) for the exact scoring formula,
 HDR normalization, standalone CLI, and outputs.
 
+## `live_stream`
+
+Private live streaming is optional and disabled by default. Enabling it requires
+`access.basic_auth` so the browser status endpoint and same-origin HLS remain
+authenticated. OBS publishes to MediaMTX over RTMPS; Apache proxies only the
+current session's allowlisted HLS filenames from a loopback listener.
+
+| Key | Default | Meaning |
+|---|---:|---|
+| `enabled` | `false` | Installs and starts the per-instance MediaMTX, status, archive, and certificate-refresh units. |
+| `title` | `Live now` | Heading shown in the authenticated live panel. |
+| `autoplay` | `true` | Requests muted inline playback when a live HLS session becomes ready. Browsers may still require a tap. |
+| `archive` | `true` | Atomically hands completed fMP4 recordings to `media/Live/` for normal VOD processing. |
+| `status_poll_seconds` | `4` | Browser and status refresh interval, 2–60 seconds. |
+| `stale_after_seconds` | `15` | Age after which an unrefreshed live state is treated as an error, 5–300 seconds and at least twice the poll interval. |
+| `rtmps_port` | `1936` | Public TCP ingest port used by OBS. |
+| `hls_port` | `8888` | Loopback-only MediaMTX HLS port reached through Apache. Do not expose it publicly. |
+| `api_port` | `9997` | Loopback-only MediaMTX control/status port. Do not expose it publicly. |
+| `stream_path` | `live` | Lowercase MediaMTX publishing path included in the generated OBS server URL. |
+| `publisher_username` | `obs` | Nonsecret OBS publisher username. The generated password is stored only in the private directory. |
+| `tls_certificate` | empty | Path to the PEM certificate/full chain for the gallery hostname. Required when enabled. |
+| `tls_private_key` | empty | Path to the matching PEM private key. Required when enabled. |
+| `hls_segment_seconds` | `2` | Target live HLS segment duration, 1–10 seconds. Match OBS's keyframe interval for predictable latency. |
+| `hls_segment_count` | `7` | Number of live segments retained in the rolling playlist, 7–30. Low-latency HLS requires at least seven. |
+| `max_recording_hours` | `12` | Maximum duration of one fMP4 archive segment before a longer broadcast rolls into another file, 1–72 hours. |
+
+The RTMPS, HLS, and API ports must be distinct. The certificate and private-key
+paths must refer to different files without whitespace, and the installer
+verifies that their public keys match before copying narrowly permissioned
+runtime copies. Both the configured paths and their resolved targets must remain
+outside `install.document_root`. Renewable symlink paths, including Certbot's
+stable `live/` paths, are preserved so the certificate-refresh timer follows
+future renewals. The certificate must cover the hostname in
+`site.public_base_url`.
+
+When enabled, the normal installer:
+
+- installs a pinned, checksum-verified MediaMTX binary;
+- generates distinct high-entropy publisher, HLS-reader, and API passwords;
+- stores OBS connection details in root-only
+  `PRIVATE_DIR/live-obs.txt`;
+- binds HLS and API listeners to loopback and requires their separate internal
+  credentials;
+- installs a root-only Apache include that authenticates and proxies only the
+  exact current live HLS route; and
+- enables certificate refresh, live status, and optional archive handoff units.
+
+The private publisher password is not placed in `gallery.json`, `config.js`,
+catalog data, browser status, or installation output. In OBS's Custom service,
+use the exact RTMPS server URL from `live-obs.txt` and leave Stream Key empty;
+the generated URL already includes the configured path and publisher
+authentication. Do not copy that file into the document root or a repository.
+
+The recommended ingest is H.264 video plus AAC audio with a two-second keyframe
+interval. MediaMTX can then remux the stream to HLS and fMP4 without a live
+transcode. Server-side multi-rendition live encoding is intentionally not the
+default because it consumes the same CPU needed by VOD preparation and optional
+analysis.
+
+Live HLS is not uploaded through the Bunny Storage synchronization worker.
+Completed archived broadcasts become ordinary VOD items and follow the normal
+CDN behavior after the scanner processes them.
+
 ## `cdn`
 
 `provider` is `none` or `bunny`. With Bunny, `config_file` points to an ignored
@@ -157,5 +220,6 @@ python3 scripts/configure.py \
   --output build/preview
 ```
 
-The rendered directory contains no plaintext passwords or Bunny Storage password.
-The real installer separately installs narrowly scoped secret files.
+The rendered directory contains no plaintext login, live-publisher, or Bunny
+Storage password. The real installer separately creates narrowly scoped secret
+files.

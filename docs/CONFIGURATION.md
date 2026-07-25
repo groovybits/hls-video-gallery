@@ -151,10 +151,10 @@ current session's allowlisted HLS filenames from a loopback listener.
 
 | Key | Default | Meaning |
 |---|---:|---|
-| `enabled` | `false` | Installs and starts the per-instance MediaMTX, status, archive, and certificate-refresh units. |
+| `enabled` | `false` | Installs and starts the per-instance MediaMTX, status, and certificate-refresh units. The archive watcher starts only when `archive` is also enabled. |
 | `title` | `Live now` | Heading shown in the authenticated live panel. |
 | `autoplay` | `true` | Requests muted inline playback when a live HLS session becomes ready. Browsers may still require a tap. |
-| `archive` | `true` | Atomically hands completed fMP4 recordings to `media/Live/` for normal VOD processing. |
+| `archive` | `false` | Opt in to recording completed broadcasts and atomically handing them to `media/Live/` for normal VOD processing. |
 | `status_poll_seconds` | `4` | Browser and status refresh interval, 2–60 seconds. |
 | `stale_after_seconds` | `15` | Age after which an unrefreshed live state is treated as an error, 5–300 seconds and at least twice the poll interval. |
 | `rtmps_port` | `1936` | Public TCP ingest port used by OBS. |

@@ -296,6 +296,28 @@ class LiveAccessTests(unittest.TestCase):
             body["archive"],
         )
 
+        self.write_status({
+            "schema_version": 1,
+            "enabled": True,
+            "state": "archive",
+            "updated_at": now,
+            "archive": {
+                "state": "ready",
+                "video_id": "b" * 18,
+                "error": "/private/archive/path",
+            },
+        })
+        status, _, body = self.request()
+        self.assertEqual(200, status)
+        self.assertEqual("offline", body["state"])
+        self.assertEqual(
+            {"enabled": False, "state": "idle"},
+            body["archive"],
+        )
+        self.assertNotIn("video_id", body["archive"])
+        self.assertNotIn("error", body["archive"])
+        self.assertNotIn("/private/archive/path", json.dumps(body))
+
     def test_disabled_and_offline_states_are_safe_and_method_is_limited(self):
         self.write_status({
             "schema_version": 1,
@@ -354,6 +376,38 @@ class LiveAccessRuleTests(unittest.TestCase):
         self.assertIn(
             "Math.max(5000, Math.min(300000, "
             "Number(LIVE.stale_after_seconds) * 1000",
+            source,
+        )
+
+    def test_disabled_live_archive_hides_replay_promises(self):
+        source = APP_JS.read_text(encoding="utf-8")
+        message_start = source.index("  function liveDefaultMessage(status)")
+        message_end = source.index("  function updateLiveArchive(status)", message_start)
+        messages = source[message_start:message_end]
+        archive_start = message_end
+        archive_end = source.index("  function updateLivePanel(status)", archive_start)
+        archive = source[archive_start:archive_end]
+
+        self.assertIn(
+            "var archiveEnabled = Boolean(status.archive && "
+            "status.archive.enabled === true);",
+            messages,
+        )
+        self.assertIn('"The live stream has ended."', messages)
+        self.assertIn("if (archive.enabled !== true)", archive)
+        self.assertIn("livePanel.archiveRow.hidden = true;", archive)
+        self.assertIn('livePanel.archiveText.textContent = "";', archive)
+        self.assertIn(
+            "var archiveEnabled = LIVE.archive === true",
+            source,
+        )
+        self.assertIn(
+            'Object.prototype.hasOwnProperty.call(archiveValue, "enabled")',
+            source,
+        )
+        self.assertIn("archiveSignal === true", source)
+        self.assertIn(
+            'if (!archiveEnabled && state === "archive") state = "offline";',
             source,
         )
 

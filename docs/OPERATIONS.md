@@ -18,7 +18,7 @@ Examples below use the instance ID `my-video-gallery` and document root
 | `hls-gallery-my-video-gallery-quality.timer` | Optional post-encode objective-quality batches. |
 | `hls-gallery-my-video-gallery-quality.service` | Serial VMAF/SSIM/PSNR/pHash measurement worker. |
 | `hls-gallery-my-video-gallery-bunny.service` | Optional continuous Bunny upload/prune worker. |
-| `hls-gallery-my-video-gallery-live.service` | Optional MediaMTX RTMPS ingest, HLS remux, and fMP4 recording service. |
+| `hls-gallery-my-video-gallery-live.service` | Optional MediaMTX RTMPS ingest and HLS remux; fMP4 recording is added only when replay archiving is explicitly enabled. |
 | `hls-gallery-my-video-gallery-live-status.service` | Publishes the current allowlisted live/offline state for the authenticated UI and terminal command. |
 | `hls-gallery-my-video-gallery-live-archive.path` | Watches for completed MediaMTX recordings when archiving is enabled. |
 | `hls-gallery-my-video-gallery-live-archive.service` | Atomically hands one completed recording to `media/Live/`. |
@@ -106,10 +106,11 @@ Recommended OBS output:
 - a bitrate the slowest expected viewer connection can sustain; and
 - one directly playable rendition rather than server-side live transcoding.
 
-With that format, MediaMTX remuxes the OBS packets into HLS and fMP4. It does not
-decode the picture, so CPU use remains low. The scanner, visual analyzer, and
-quality analyzer defer while a fresh live heartbeat is active; normal queued
-work resumes automatically after the stream and recording handoff finish.
+With that format, MediaMTX remuxes the OBS packets into HLS and, when replay
+archiving is enabled, fMP4. It does not decode the picture, so CPU use remains
+low. The scanner, visual analyzer, and quality analyzer defer while a fresh live
+heartbeat is active. Normal queued work resumes after the stream ends, or after
+the recording handoff finishes when replay archiving is enabled.
 
 The authenticated browser polls `live-access.php`, never the raw worker status
 file. While live, Apache proxies only a session-scoped HLS playlist and
@@ -152,7 +153,8 @@ journalctl -u hls-gallery-my-video-gallery-live-cert.service --since today
 
 ### Replay archiving
 
-When `live_stream.archive` is enabled, MediaMTX writes fMP4 outside the public
+Replay archiving is off by default. When `live_stream.archive` is explicitly
+enabled, MediaMTX writes fMP4 outside the public
 media collection. The archive path/service notices a completed recording,
 validates its queued file identity, and atomically places it in `media/Live/`
 with a collision-safe timestamped `.mp4` name. Growing or partial recordings are

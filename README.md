@@ -15,7 +15,7 @@ neutral and work for any private video archive.
 
 - H.264/AAC HLS playback with vendored hls.js for broad phone and laptop support.
 - Optional private OBS live streaming over RTMPS, with same-origin authenticated
-  HLS playback, reconnect handling, and automatic replay archiving.
+  HLS playback, reconnect handling, and opt-in replay archiving.
 - One configurable rendition, up to 1080p by default, without upscaling.
 - A single FFmpeg decode feeding both HLS and the thumbnail timeline.
 - Source-aware caching: unchanged videos are never re-encoded.
@@ -269,11 +269,12 @@ Sending a directly compatible H.264/AAC rendition lets the server remux instead
 of transcode, which keeps live CPU use low and leaves the normal encoding and
 analysis queues undisturbed.
 
-If `live_stream.archive` is enabled, each completed MediaMTX fMP4 recording is
-atomically handed to `media/Live/` as a collision-safe timestamped MP4. The
-ordinary scanner then builds its thumbnails, VOD HLS, metadata, optional tags,
-and quality report. Live HLS is origin-delivered and is separate from the
-immutable Bunny VOD synchronization flow.
+Replay archiving is off by default. If `live_stream.archive` is explicitly
+enabled, each completed MediaMTX fMP4 recording is atomically handed to
+`media/Live/` as a collision-safe timestamped MP4. The ordinary scanner then
+builds its thumbnails, VOD HLS, metadata, optional tags, and quality report.
+Live HLS is origin-delivered and is separate from the immutable Bunny VOD
+synchronization flow.
 
 See [Configuration](docs/CONFIGURATION.md#live_stream),
 [Operations](docs/OPERATIONS.md#live-streaming), and

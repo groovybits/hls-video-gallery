@@ -14,7 +14,7 @@ import sys
 from urllib.parse import urlparse
 
 
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.5.2"
 PIPELINE_VERSION = 6
 CONTENT_ANALYZER_BASE_VERSION = "mobileclip2-s0-configurable-v1"
 PRESETS = {"ultrafast", "superfast", "veryfast", "faster", "fast", "medium"}
@@ -431,7 +431,7 @@ def validate(repo_root, config_path, config):
         "enabled": live_enabled,
         "title": live_title,
         "autoplay": bool_value(config, "live_stream.autoplay", True),
-        "archive": bool_value(config, "live_stream.archive", True),
+        "archive": bool_value(config, "live_stream.archive", False),
         "status_poll_seconds": live_poll_seconds,
         "stale_after_seconds": live_stale_seconds,
         "rtmps_port": int_value(config, "live_stream.rtmps_port", 1936, 1024, 65535),
@@ -585,6 +585,7 @@ def render(repo_root, config_path, output_dir):
             "enabled": values["live_stream"]["enabled"],
             "title": values["live_stream"]["title"],
             "autoplay": values["live_stream"]["autoplay"],
+            "archive": values["live_stream"]["archive"],
             "status_poll_seconds": values["live_stream"]["status_poll_seconds"],
             "stale_after_seconds": values["live_stream"]["stale_after_seconds"],
         },

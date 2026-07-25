@@ -2,6 +2,16 @@
 
 All notable changes are documented here.
 
+## 1.5.2 — 2026-07-24
+
+- Made completed live-stream replay archiving an explicit opt-in instead of the
+  default, while retaining `live_stream.archive: true` for installations that
+  want automatic VOD imports.
+- Hid replay-to-library promises and archive progress in the live panel whenever
+  archiving is disabled.
+- Kept the archive watcher disabled when replay archiving is off so stale
+  private queue entries cannot be imported unexpectedly.
+
 ## 1.5.1 — 2026-07-24
 
 - Fixed native HLS playback on iPhone and iPad by priming MediaMTX's required

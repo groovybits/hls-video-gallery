@@ -94,6 +94,38 @@ class LiveIngestTests(unittest.TestCase):
         self.assertEqual(2, rendered.count('    ips: ["127.0.0.1", "::1"]'))
         self.assertNotIn("ffmpeg", rendered.lower())
 
+    def test_mediamtx_does_not_record_without_archive_opt_in(self):
+        settings = {
+            "publish_user": "obs-publisher",
+            "publish_password": TEST_PUBLISH_VALUE,
+            "hls_user": "gallery-hls",
+            "hls_password": TEST_HLS_VALUE,
+            "api_user": "gallery-api",
+            "api_password": TEST_API_VALUE,
+            "public_origin": "https://videos.example.com",
+            "stream_path": "live",
+            "api_port": 19997,
+            "rtmps_port": 11936,
+            "hls_port": 18888,
+            "tls_key": "/private/live-server.key",
+            "tls_cert": "/private/live-server.crt",
+            "hls_segment_count": 7,
+            "hls_segment_duration": "2s",
+            "hls_part_duration": "200ms",
+            "hls_segment_max_size": "50M",
+            "archive_enabled": False,
+            "recordings_dir": Path("/private/live-recordings"),
+            "record_segment_duration": "12h",
+            "archive_hook": "must-not-run",
+        }
+        rendered = live_ingest.build_mediamtx_config(settings)
+        self.assertIn("  record: false", rendered)
+        self.assertNotIn("    record: true", rendered)
+        self.assertNotIn("recordPath:", rendered)
+        self.assertNotIn("recordFormat:", rendered)
+        self.assertNotIn("runOnRecordSegmentComplete:", rendered)
+        self.assertNotIn("must-not-run", rendered)
+
     def test_settings_preserve_setgid_on_shared_archive_directories(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -250,7 +282,12 @@ class LiveStatusTests(unittest.TestCase):
             first_session = "b" * 24
             monitor.session_id = first_session
             monitor.started_at = "2026-07-24T12:00:00Z"
-            monitor.write(monitor.payload("live"))
+            disabled_archive = monitor.payload("live")
+            self.assertEqual(
+                {"enabled": False, "state": "idle"},
+                disabled_archive["archive"],
+            )
+            monitor.write(disabled_archive)
             self.assertEqual(
                 [first_session],
                 [path.name for path in marker_directory.iterdir()],

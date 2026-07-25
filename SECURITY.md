@@ -66,9 +66,10 @@ The optional live path is private by design:
 - Do not open the MediaMTX API or HLS listener publicly to diagnose a proxy
   problem. Fix Apache proxy modules, authentication, firewall, or SELinux policy
   instead.
-- Keep growing recordings outside `media/` and the document root. Only the
-  archive handoff should place a completed, validated recording into
-  `media/Live/`.
+- Replay recording and library handoff are disabled unless
+  `live_stream.archive` is explicitly enabled. When enabled, keep growing
+  recordings outside `media/` and the document root. Only the archive handoff
+  should place a completed, validated recording into `media/Live/`.
 
 The recommended H.264/AAC path is a remux, not a live transcode. Besides reducing
 CPU load, avoiding a shell-launched per-stream transcoder keeps the live service

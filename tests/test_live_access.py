@@ -101,6 +101,13 @@ class LiveAccessTests(unittest.TestCase):
         status, headers, body = self.request()
         self.assertEqual(200, status)
         self.assertIn("no-store", headers.get("Cache-Control", ""))
+        cookies = headers.get_all("Set-Cookie") or []
+        self.assertEqual(1, len(cookies))
+        self.assertIn("cookieCheck=1", cookies[0])
+        self.assertIn("Path=/live/", cookies[0])
+        self.assertIn("Secure", cookies[0])
+        self.assertIn("HttpOnly", cookies[0])
+        self.assertIn("SameSite=Strict", cookies[0])
         self.assertEqual({
             "schema_version", "enabled", "online", "state", "session_id",
             "hls_url", "started_at", "updated_at", "title",
@@ -152,6 +159,19 @@ class LiveAccessTests(unittest.TestCase):
                 self.assertFalse(body["online"])
                 self.assertIsNone(body["session_id"])
                 self.assertIsNone(body["hls_url"])
+
+    def test_non_live_response_does_not_issue_hls_cookie(self):
+        now = int(time.time())
+        self.write_status({
+            "schema_version": 1,
+            "enabled": True,
+            "state": "offline",
+            "updated_at": now,
+        })
+        status, headers, body = self.request()
+        self.assertEqual(200, status)
+        self.assertFalse(body["online"])
+        self.assertEqual([], headers.get_all("Set-Cookie") or [])
 
     def test_configured_heartbeat_window_accepts_up_to_five_minutes(self):
         now = int(time.time())

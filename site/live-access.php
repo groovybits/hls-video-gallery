@@ -175,6 +175,29 @@ function live_safe_archive($value): ?array
     return $result;
 }
 
+function live_hls_cookie_path(): string
+{
+    $script = $_SERVER['SCRIPT_NAME'] ?? '';
+    if (
+        !is_string($script)
+        || preg_match('#^/[A-Za-z0-9._~%/-]{1,512}$#D', $script) !== 1
+    ) {
+        return '/live/';
+    }
+    $slash = strrpos($script, '/');
+    $base = $slash === false ? '' : substr($script, 0, $slash);
+    return ($base === '' ? '' : $base) . '/live/';
+}
+
+function live_issue_hls_cookie(): void
+{
+    header(
+        'Set-Cookie: cookieCheck=1; Path=' . live_hls_cookie_path()
+        . '; Secure; HttpOnly; SameSite=Strict',
+        false
+    );
+}
+
 function live_status_response(
     bool $enabled,
     string $state,
@@ -251,6 +274,7 @@ $hlsUrl = null;
 if ($state === 'live' && $currentSession !== null) {
     $session = $currentSession;
     $hlsUrl = 'live/' . rawurlencode($currentSession) . '/index.m3u8';
+    live_issue_hls_cookie();
 } elseif ($requestedSession !== null) {
     live_error(409, 'The live session is not playable');
 }

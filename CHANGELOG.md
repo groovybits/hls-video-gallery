@@ -2,6 +2,12 @@
 
 All notable changes are documented here.
 
+## 1.5.1 — 2026-07-24
+
+- Fixed native HLS playback on iPhone and iPad by priming MediaMTX's required
+  iOS cookie from authenticated live-status discovery while retaining
+  current-session proxy validation and private internal HLS credentials.
+
 ## 1.5.0 — 2026-07-24
 
 - Added optional private OBS ingest over RTMPS using a pinned,

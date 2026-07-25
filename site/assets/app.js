@@ -567,10 +567,16 @@
     var archiveState = String(
       archiveValue.state || archiveValue.status || payload.archive_state || ""
     ).trim().toLocaleLowerCase();
+    var archiveSignal = Object.prototype.hasOwnProperty.call(archiveValue, "enabled")
+      ? archiveValue.enabled
+      : payload.archive_enabled;
+    var archiveEnabled = LIVE.archive === true && archiveSignal === true;
     var state = normalizeLiveState(payload.state || payload.status);
+    if (!archiveEnabled && state === "archive") state = "offline";
     if (payload.enabled === false && state !== "error") state = "offline";
     if (state === "live" && payload.online === false) state = "offline";
     if (
+      archiveEnabled &&
       state === "offline" &&
       ["saving", "finalizing", "processing", "queued", "archiving"].indexOf(archiveState) !== -1
     ) {
@@ -591,7 +597,7 @@
       poster_url: String(payload.poster_url || payload.preview_url || ""),
       hls_url: String(payload.hls_url || payload.playlist_url || ""),
       archive: {
-        enabled: archiveValue.enabled !== false && payload.archive_enabled !== false,
+        enabled: archiveEnabled,
         state: archiveState,
         video_id: String(archiveValue.video_id || payload.archive_video_id || ""),
         title: String(archiveValue.title || ""),
@@ -818,12 +824,21 @@
   }
 
   function liveDefaultMessage(status) {
+    var archiveEnabled = Boolean(status.archive && status.archive.enabled === true);
     if (status.message) return status.message;
     if (status.stale) return "The live signal stopped updating. We are trying to reconnect.";
     if (status.state === "starting") return "OBS is connected. The first live segments are being prepared.";
     if (status.state === "live") return "Streaming live now.";
-    if (status.state === "ending") return "The stream has ended and the replay is being finalized.";
-    if (status.state === "archive") return "Saving the completed stream to the video library.";
+    if (status.state === "ending") {
+      return archiveEnabled
+        ? "The stream has ended and the replay is being finalized."
+        : "The live stream has ended.";
+    }
+    if (status.state === "archive") {
+      return archiveEnabled
+        ? "Saving the completed stream to the video library."
+        : "The live stream has ended.";
+    }
     if (status.state === "error") return "Live status could not be confirmed. Try again shortly.";
     return "The live window will open automatically when the next stream begins.";
   }
@@ -831,6 +846,14 @@
   function updateLiveArchive(status) {
     if (!livePanel) return;
     var archive = status.archive || {};
+    if (archive.enabled !== true) {
+      livePanel.archiveRow.hidden = true;
+      livePanel.archiveText.textContent = "";
+      livePanel.archiveLink.hidden = true;
+      livePanel.archiveLink.removeAttribute("href");
+      livePanel.archiveLink.onclick = null;
+      return;
+    }
     var state = String(archive.state || "").toLocaleLowerCase();
     var ready = ["ready", "complete", "completed"].indexOf(state) !== -1;
     var active = ["recording", "saving", "finalizing", "processing", "queued", "archiving"].indexOf(state) !== -1;

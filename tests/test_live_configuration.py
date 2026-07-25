@@ -86,17 +86,40 @@ class LiveConfigurationTests(unittest.TestCase):
                 encoding="utf-8"
             )
         self.assertFalse(payload["live_stream_enabled"])
+        self.assertFalse(payload["live_stream"]["archive"])
         self.assertFalse(public["features"]["live_stream"])
         self.assertEqual({
             "enabled": False,
             "title": "Live now",
             "autoplay": True,
+            "archive": False,
             "status_poll_seconds": 4,
             "stale_after_seconds": 15,
         }, public["live"])
         self.assertNotIn("127.0.0.1:", apache)
         self.assertNotIn("RewriteRule ^live/", apache)
         self.assertNotIn("@@LIVE_", apache)
+
+    def test_live_archive_is_opt_in_when_setting_is_omitted(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config, _, _ = self.enabled_config(temporary)
+            config["live_stream"].pop("archive")
+            config_path = root / "gallery.json"
+            output = root / "rendered"
+            write_json(config_path, config)
+
+            payload = self.configure.render(REPO_ROOT, config_path, output)
+            live_service = (
+                output / "systemd" / "hls-gallery-live.service"
+            ).read_text(encoding="utf-8")
+            live_status_service = (
+                output / "systemd" / "hls-gallery-live-status.service"
+            ).read_text(encoding="utf-8")
+
+        self.assertFalse(payload["live_stream"]["archive"])
+        self.assertIn("--archive-enabled false", live_service)
+        self.assertIn("--archive-enabled false", live_status_service)
 
     def test_enabled_render_separates_public_and_install_settings(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -128,6 +151,7 @@ class LiveConfigurationTests(unittest.TestCase):
             "enabled": True,
             "title": "Studio Live",
             "autoplay": False,
+            "archive": True,
             "status_poll_seconds": 3,
             "stale_after_seconds": 10,
         }, public["live"])
@@ -144,6 +168,7 @@ class LiveConfigurationTests(unittest.TestCase):
             self.assertNotIn(private_value, public_text)
 
         live_install = install["live_stream"]
+        self.assertTrue(live_install["archive"])
         self.assertEqual(1940, live_install["rtmps_port"])
         self.assertEqual(8890, live_install["hls_port"])
         self.assertEqual(9990, live_install["api_port"])
@@ -650,6 +675,27 @@ class LiveInstallerTests(unittest.TestCase):
         self.assertIn("install -m 0600 -o root -g root", installer)
         self.assertIn("apache_configtest", installer)
         self.assertIn("/etc/httpd/conf/extra/httpd-includes.conf", installer)
+
+    def test_installer_enables_archive_watcher_only_when_opted_in(self):
+        installer = (REPO_ROOT / "scripts" / "install.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            'live_archive_enabled="$(value live_stream.archive)"',
+            installer,
+        )
+        self.assertIn(
+            'if [[ "$live_archive_enabled" == "true" ]]',
+            installer,
+        )
+        self.assertIn(
+            'systemctl enable --now "$live_archive_path"',
+            installer,
+        )
+        self.assertIn(
+            'systemctl disable --now "$live_archive_path"',
+            installer,
+        )
 
     def test_directadmin_layout_precedes_generic_httpd_layout(self):
         installer = (REPO_ROOT / "scripts" / "install.sh").read_text(

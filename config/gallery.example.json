@@ -99,7 +99,7 @@
     "enabled": false,
     "title": "Live now",
     "autoplay": true,
-    "archive": true,
+    "archive": false,
     "status_poll_seconds": 4,
     "stale_after_seconds": 15,
     "rtmps_port": 1936,

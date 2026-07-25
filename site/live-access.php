@@ -141,6 +141,12 @@ function live_safe_archive($value): ?array
     if (!is_array($value)) {
         return null;
     }
+    if (($value['enabled'] ?? false) !== true) {
+        return [
+            'enabled' => false,
+            'state' => 'idle',
+        ];
+    }
     $state = is_string($value['state'] ?? null)
         ? strtolower(trim((string)$value['state']))
         : 'idle';
@@ -162,7 +168,7 @@ function live_safe_archive($value): ?array
         $state = 'error';
     }
     $result = [
-        'enabled' => ($value['enabled'] ?? true) === true,
+        'enabled' => true,
         'state' => $state,
     ];
     $videoId = $value['video_id'] ?? null;
@@ -239,6 +245,10 @@ if ($status === null || ($status['schema_version'] ?? null) !== LIVE_STATUS_SCHE
 
 $enabled = ($status['enabled'] ?? false) === true;
 $state = $enabled ? live_state($status['state'] ?? null) : 'offline';
+$archive = live_safe_archive($status['archive'] ?? null);
+if ($state === 'archive' && ($archive === null || $archive['enabled'] !== true)) {
+    $state = 'offline';
+}
 $updated = live_epoch($status['updated_at'] ?? ($status['heartbeat_at'] ?? null));
 $timeoutValue = $status['heartbeat_timeout_seconds'] ?? LIVE_DEFAULT_HEARTBEAT_TIMEOUT;
 $timeout = is_int($timeoutValue) ? $timeoutValue : LIVE_DEFAULT_HEARTBEAT_TIMEOUT;
@@ -286,6 +296,6 @@ live_json_response(200, live_status_response(
     $hlsUrl,
     $started,
     $updated,
-    live_safe_archive($status['archive'] ?? null),
+    $archive,
     live_safe_title($status['title'] ?? null)
 ));

@@ -86,6 +86,7 @@ cdn_config="$(value cdn_config)"
 analysis_enabled="$(value content_analysis_enabled)"
 quality_enabled="$(value quality_analysis_enabled)"
 live_enabled="$(value live_stream_enabled)"
+live_archive_enabled="$(value live_stream.archive)"
 app_version="$(value app_version)"
 pipeline_version="$(value pipeline_version)"
 config_sha="$(value config_sha256)"
@@ -197,6 +198,13 @@ live_archive_path="hls-gallery-${instance_id}-live-archive.path"
 live_cert_service="hls-gallery-${instance_id}-live-cert.service"
 live_cert_timer="hls-gallery-${instance_id}-live-cert.timer"
 
+disable_live_archive_watcher_if_present() {
+    if systemctl list-unit-files "$live_archive_path" --no-legend 2>/dev/null \
+        | grep -Fq "$live_archive_path"; then
+        systemctl disable --now "$live_archive_path"
+    fi
+}
+
 if [[ -d "$target" ]] && [[ -n "$(find "$target" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]] && [[ ! -f "$marker" ]]; then
     echo "Refusing to overwrite a nonempty directory not created by HLS Video Gallery:" >&2
     echo "$target" >&2
@@ -211,6 +219,12 @@ if [[ -f "$marker" ]]; then
         echo "The target belongs to instance '$previous_instance', not '$instance_id'." >&2
         exit 1
     fi
+fi
+
+if [[ "$live_enabled" == "true" && "$live_archive_enabled" != "true" ]]; then
+    # Close the handoff race only after verifying the target belongs to this
+    # instance. An already-running one-shot importer may finish its atomic copy.
+    disable_live_archive_watcher_if_present
 fi
 
 if [[ "$live_enabled" == "true" ]]; then
@@ -694,10 +708,15 @@ if $start_services; then
     fi
     if [[ "$live_enabled" == "true" ]]; then
         systemctl enable "$live_service" "$live_status_service" \
-            "$live_archive_path" "$live_cert_timer"
+            "$live_cert_timer"
+        if [[ "$live_archive_enabled" == "true" ]]; then
+            systemctl enable --now "$live_archive_path"
+        else
+            disable_live_archive_watcher_if_present
+        fi
         systemctl restart "$live_service"
         systemctl restart "$live_status_service"
-        systemctl start "$live_archive_path" "$live_cert_timer"
+        systemctl start "$live_cert_timer"
     fi
 elif $apache_reload_required; then
     echo "Apache live-auth configuration changed; reload $apache_service before starting live playback."

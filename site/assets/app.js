@@ -2680,9 +2680,18 @@
     return result;
   }
 
+  function mediaSeekTarget(video, seconds) {
+    if (QUALITY_EXPLORER && QUALITY_EXPLORER.seekTarget) {
+      return QUALITY_EXPLORER.seekTarget(seconds, video.duration);
+    }
+    // Leave native range clamping in place if the optional report module is absent.
+    var target = Number(seconds);
+    return Number.isFinite(target) ? Math.max(0, target) : 0;
+  }
+
   function seekVideo(video, seconds) {
     var seek = function () {
-      video.currentTime = Math.min(Math.max(0, Number(seconds) || 0), Math.max(0, (video.duration || Number(seconds) + 1) - .1));
+      video.currentTime = mediaSeekTarget(video, seconds);
       video.focus({ preventScroll: true });
       var playback = video.play();
       if (playback && typeof playback.catch === "function") playback.catch(function () {});
@@ -4003,7 +4012,7 @@
       append(button, image, el("time", "", formatDuration(thumbnail.time_seconds)));
       button.addEventListener("click", function () {
         var seek = function () {
-          video.currentTime = Math.min(Number(thumbnail.time_seconds), Math.max(0, (video.duration || thumbnail.time_seconds + 1) - .1));
+          video.currentTime = mediaSeekTarget(video, thumbnail.time_seconds);
           video.focus({ preventScroll: true });
         };
         if (video.readyState >= 1) seek();

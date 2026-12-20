@@ -463,6 +463,15 @@
     return selectedIndexes.map(function (index) { return points[index]; });
   }
 
+  // The duration marks the end of playback. Preserve every in-range timestamp,
+  // including the last few samples of a high-frame-rate report.
+  function seekTarget(seconds, duration) {
+    var target = Math.max(0, finiteNumber(seconds) || 0);
+    var end = finiteNumber(duration);
+    if (end === null || target < end) return target;
+    return Math.max(0, end - 0.000001);
+  }
+
   function nearestPointIndex(points, time) {
     if (!Array.isArray(points) || !points.length) return -1;
     var target = finiteNumber(time);
@@ -485,6 +494,7 @@
     summarizeRange: summarizeRange,
     summarizeRanges: summarizeRanges,
     downsample: downsample,
-    nearestPointIndex: nearestPointIndex
+    nearestPointIndex: nearestPointIndex,
+    seekTarget: seekTarget
   });
 }));

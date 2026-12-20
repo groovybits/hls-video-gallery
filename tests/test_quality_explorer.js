@@ -290,4 +290,24 @@ assert.deepStrictEqual(Object.keys(explorer.METRICS), [
   assert.strictEqual(explorer.nearestPointIndex(points, 99), 3);
 }());
 
+(function testSeekTargetRetainsTheFinalSamples() {
+  [24, 30, 60000 / 1001, 120].forEach(function (fps) {
+    var duration = 192 / fps;
+    for (var frame = 0; frame < 192; frame += 1) {
+      var time = frame / fps;
+      assert.strictEqual(explorer.seekTarget(time, duration), time);
+    }
+    [duration, duration + 1].forEach(function (time) {
+      var target = explorer.seekTarget(time, duration);
+      assert.ok(target >= 191 / fps && target < duration);
+    });
+  });
+  assert.strictEqual(explorer.seekTarget(0.04, 0.05), 0.04);
+  assert.strictEqual(explorer.seekTarget(-1, 8), 0);
+  assert.strictEqual(explorer.seekTarget(1, 0), 0);
+  assert.strictEqual(explorer.seekTarget("4.25", Infinity), 4.25);
+  assert.strictEqual(explorer.seekTarget(4.25, NaN), 4.25);
+  assert.strictEqual(explorer.seekTarget(NaN, 8), 0);
+}());
+
 console.log("quality explorer tests passed");

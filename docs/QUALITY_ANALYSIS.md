@@ -242,6 +242,12 @@ and pHash. Open the video to inspect the full report.
 - Sort the scene and segment tables by time or by score. Each includes
   averages and the weakest tenth of the scores for each metric.
 
+The chart and thumbnails request the selected playback time, including samples
+in the final 100 milliseconds. The browser and stream determine the picture
+actually displayed. Compare source frames across an edit with [FrameAlign](https://github.com/groovybits/framealign).
+Review the gaps before interpreting scores. The [interactive lab](https://ensomnia.net/lab/#framealign)
+shows a dropped frame and an insertion in two videos of equal length.
+
 The browser first requests `dashboard.json`. The worker builds this compact
 view from `report.json` and the selected media playlist. It reads the
 existing measurements without decoding or changing either video.

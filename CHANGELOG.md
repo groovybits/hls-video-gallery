@@ -2,6 +2,11 @@
 
 All notable changes are documented here.
 
+## Unreleased
+
+- Preserve the requested timestamp when seeking from the quality report or
+  thumbnail timeline in the final 100 milliseconds of a video.
+
 ## 1.5.2 — 2026-07-24
 
 - Made completed live-stream replay archiving an explicit opt-in instead of the

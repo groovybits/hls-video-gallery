@@ -408,6 +408,10 @@ bundle for the release you built.
 git clone "dist/hls-video-gallery-$(cat VERSION).bundle" hls-video-gallery-copy
 ```
 
+## Development
+
+I used AI to check the code, update the documentation and test the encoding progress display.
+
 ## License
 
 The gallery uses the [MIT license](LICENSE). The bundled hls.js distribution

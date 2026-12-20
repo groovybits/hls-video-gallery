@@ -2,6 +2,8 @@
 
 By Christi Kennedy
 
+[Full changelog](CHANGELOG.md) · [Reproduce the tests](CHANGELOG.md#reproduce-the-final-frame-regression) · [All commits](https://github.com/groovybits/hls-video-gallery/commits/main/)
+
 Upload videos to your own server, find them in a private catalog and play
 them on demand. You can send someone a link to one recording and keep the
 rest of the list behind a login.

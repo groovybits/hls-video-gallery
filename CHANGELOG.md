@@ -1,6 +1,114 @@
-# Changelog
+# HLS Video Gallery · Changelog and tests
 
-All notable changes are documented here.
+By [Christi Kennedy](https://github.com/groovybits)
+
+[Run the tests](#reproduce-the-final-frame-regression) · [Latest commits](https://github.com/groovybits/hls-video-gallery/commits/main/) · [Releases](https://github.com/groovybits/hls-video-gallery/releases) · [Version history](#version-history)
+
+[Source at b5f24cb](https://github.com/groovybits/hls-video-gallery/tree/b5f24cbea5104b2d8053d7450ff34229c904a8c1) · [History through b5f24cb](https://github.com/groovybits/hls-video-gallery/commits/b5f24cbea5104b2d8053d7450ff34229c904a8c1/) · [Installation guide](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/README.md) · [Public sample report](https://ensomnia.net/hls-video-gallery/?video=current)
+
+The gallery turns uploaded recordings into HLS playlists and thumbnail timelines. Its optional quality analyzer compares the selected source stream with an encoded rendition. The latest change preserves the requested time when a viewer selects one of the last pictures in a report or thumbnail strip.
+
+## Changelog
+
+Version numbers follow the repository’s [changelog](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/CHANGELOG.md) and [VERSION file](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/VERSION). The reviewed snapshot still identifies itself as **1.5.2**. The subsequent changes have no separate version number. Each short hash links to one commit, including the merges for the first five pull requests.
+
+### After 1.5.2
+
+| Change | What changed and where to check it | Commits |
+| --- | --- | --- |
+| Final-frame seeking | Removed the 100 ms cutoff in the [quality report](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/site/assets/app.js#L2683-L2702) and [thumbnail timeline](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/site/assets/app.js#L4012-L4024). Both use the same [seek calculation](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/site/assets/quality-explorer.js#L466-L473). See the [four-rate regression](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tests/test_quality_explorer.js#L293-L311). | [b5f24cb](https://github.com/groovybits/hls-video-gallery/commit/b5f24cbea5104b2d8053d7450ff34229c904a8c1) |
+| Mac progress display | The [status display](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tools/hls-gallery-manager.py#L772-L797) now reads `processing_fps`, shows zero and accepts the earlier `fps` field. The README gained a development note. | [f4d6c2f](https://github.com/groovybits/hls-video-gallery/commit/f4d6c2fd9851d1efa96dde0fafd03d0eeca74a8f) [93e7d05](https://github.com/groovybits/hls-video-gallery/commit/93e7d052c49c0930fc7b59a2e8d998905bed34e0) |
+| Setup and examples | Added project credits and sample links. Clarified the difference between a private installation and the sample site, plus upload, sharing and [quality measurement](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/docs/QUALITY_ANALYSIS.md) instructions. | [d2c76bc](https://github.com/groovybits/hls-video-gallery/commit/d2c76bc2b8b14cc067985a9bd5691fdc0588616e) [ba424f4](https://github.com/groovybits/hls-video-gallery/commit/ba424f4ca3b861ded69e861c52843a020665c77f) [e333d9a](https://github.com/groovybits/hls-video-gallery/commit/e333d9a3653700170e65514b5587eeafe7ad07b6) |
+
+### Live video
+
+| Version | What changed and where to check it | Commits |
+| --- | --- | --- |
+| 1.5.2 | Made replay archiving opt-in. The live panel and archive watcher follow that choice. See the [configuration tests](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tests/test_live_configuration.py) and [recording check](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tests/test_live_backend.py#L97-L128). | [7bc3c36](https://github.com/groovybits/hls-video-gallery/commit/7bc3c36191dfa59ece0b37e59564eee44af6170f) |
+| 1.5.1 | Fixed native iPhone and iPad HLS session startup. The [live endpoint](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/site/live-access.php) prepares the required cookie during authenticated status discovery. See the [session checks](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tests/test_live_access.py). | [309d6cb](https://github.com/groovybits/hls-video-gallery/commit/309d6cb82fbf88f0f91bd1f7c6406245173a843b) |
+| 1.5.0 | Added optional private OBS ingest over RTMPS, MediaMTX services, authenticated HLS playback, a live panel and a path for completed recordings to enter the library. See the [ingest code](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/site/_tools/live_ingest.py) and [backend tests](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tests/test_live_backend.py). | [9e788e2](https://github.com/groovybits/hls-video-gallery/commit/9e788e2a6e8e6805500e751e6dd298556e2a2dd1) |
+
+### Quality measurement and reports
+
+| Version | What changed and where to check it | Commits |
+| --- | --- | --- |
+| 1.4.1 | Added a [standalone report renderer](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tools/quality-analyzer/src/report_renderer_main.cpp). It can refresh detailed HTML from saved measurements without rerunning VMAF. See the [renderer tests](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tools/quality-analyzer/test-renderer.sh). | [e22c80e](https://github.com/groovybits/hls-video-gallery/commit/e22c80e7bad436a18e51515bf4e33b07dc8fbf43) |
+| 1.4.0 | Added the [quality explorer](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/site/assets/quality-explorer.js), metric inspection, scene and segment ranges, zoom and a dashboard cache. The [JavaScript tests](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tests/test_quality_explorer.js) check playlist ranges, score summaries and retention of extrema. | [7ed71a3](https://github.com/groovybits/hls-video-gallery/commit/7ed71a339be5eb3d5944444e33b47f08e6321a0c) |
+| 1.3.2 | Fixed 60-to-30 fps sample selection. Added conditional deinterlacing on the reference, used the encoder’s selected video stream, invalidated rebuilt output and improved queue scheduling. See the [generated comparisons](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tools/quality-analyzer/test-smoke.sh#L111-L253) and [worker tests](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tests/test_quality_analysis.py). | [9b5d19a](https://github.com/groovybits/hls-video-gallery/commit/9b5d19a719e8a29dc995b6c5d2e710f891c4f4a5) |
+| 1.3.1 | Added compact quality summaries on gallery cards and the latest result in idle status. Existing reports can populate summaries without new measurements. See the [summary builder](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/site/_tools/quality_analyzer.py#L198-L227). | [99e2b90](https://github.com/groovybits/hls-video-gallery/commit/99e2b90dd571f4d821612283a564779206a2b3ed) |
+| 1.3.0 | Added an optional analysis queue and [C++17 analyzer](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tools/quality-analyzer/src/main.cpp) with VMAF, SSIM, PSNR, perceptual hashes and frame-level reports. Added FFmpeg to [validation](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/.github/workflows/validate.yml). | [3647c80](https://github.com/groovybits/hls-video-gallery/commit/3647c80b6cb29270fc04925c12097632c6aa3ccc) [0a3f67c](https://github.com/groovybits/hls-video-gallery/commit/0a3f67cfe6a59cd612b27f96bbc91016ec0a5f55) [f674d4c](https://github.com/groovybits/hls-video-gallery/commit/f674d4cdc51cd8cdf3bb51dee7d78ad3ac99b8da) |
+
+### Library and uploads
+
+| Version | What changed and where to check it | Commits |
+| --- | --- | --- |
+| 1.2.1 | Fixed SSH and SCP control socket paths on macOS when the configuration directory contains spaces. See the [path regression](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tests/test_mac_manager.py#L104-L132). | [162986b](https://github.com/groovybits/hls-video-gallery/commit/162986b26119c38b410d44d8201fbc34456d7c66) [f565c92](https://github.com/groovybits/hls-video-gallery/commit/f565c92e7650a24a328e94cf2133bd9f5d196ef2) |
+| 1.2.0 | Added a [Mac Gallery Manager](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/docs/MAC_MANAGER.md) for Photos originals, uploads, inventory and processing status. See the [manager tests](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tests/test_mac_manager.py). | [eee9174](https://github.com/groovybits/hls-video-gallery/commit/eee9174e36107e82f45f279408f68d82a5221b63) [d3b94fa](https://github.com/groovybits/hls-video-gallery/commit/d3b94fa818575cf3d27ef357d9fc4b4c2936581c) |
+| 1.1.0 | Preserved upload order, processed the oldest upload first and repaired permissions for supported regular files. See the [ingest tests](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tests/test_ingest_order.py). | [bc96e30](https://github.com/groovybits/hls-video-gallery/commit/bc96e30447e49cf8420c3764e744acd6e25f9536) [5c7ece5](https://github.com/groovybits/hls-video-gallery/commit/5c7ece5e2aeb311bc8d2112067523e3993029519) |
+| 1.0.1 | Added synchronized paging controls above and below the grid, hidden when everything fits on one page. | [b42fa2e](https://github.com/groovybits/hls-video-gallery/commit/b42fa2ebfe8467e86bcb4c5767d317acc43e9ed6) [3d19219](https://github.com/groovybits/hls-video-gallery/commit/3d19219a6e621d87a05757c4edc11b0a541f6269) |
+| 1.0.0 | Introduced the [scanner](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/site/_tools/scan.py), single-decode HLS and thumbnail generation, private catalog, player, search, optional categorization and guest sharing. | [c19a768](https://github.com/groovybits/hls-video-gallery/commit/c19a7689d45d25dd8e3591cbb8db4f1d2b27c831) |
+
+## Reproduce the final-frame regression
+
+This check needs Git and Node.js. The [validation workflow](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/.github/workflows/validate.yml) uses Node 22. Run from a fresh checkout.
+
+```sh
+git clone https://github.com/groovybits/hls-video-gallery.git
+cd hls-video-gallery
+git checkout --detach b5f24cbea5104b2d8053d7450ff34229c904a8c1
+node tests/test_quality_explorer.js
+```
+
+Expected output is `quality explorer tests passed`. The test checks all 192 sample times at each of 24, 30, 60000/1001 and 120 fps. It also checks requests at and beyond the duration, a 50 ms clip, negative times and unknown durations.
+
+At 24 fps the 192nd picture starts at **7.958333 seconds** in an eight-second clip. The [updated calculation](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/site/assets/quality-explorer.js#L466-L473) preserves that time. The older cutoff would have sent the viewer to 7.9 seconds. The Node test verifies the requested timestamp. A browser and decoder still determine the picture actually displayed.
+
+## Run the repository checks
+
+From the same checkout, use Linux or macOS with Bash, Python 3.8 or newer, Node.js, Make, a C++17 compiler, FFmpeg and ffprobe on PATH. Include PHP CLI for the live endpoint tests and PHP linting. Those tests start a temporary loopback server. The checks use sample configuration and generated inputs. They do not install the gallery or require OBS, a CDN account or a production library.
+
+The [analyzer requirements](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tools/quality-analyzer/README.md#dependencies) list `libvmaf`, `scdet`, `colorspace`, `zscale` and `tonemap`. The generated checks also use FFV1, libx264, HLS, `yadif` and `tinterlace`. In particular, an FFmpeg build without `libvmaf` skips the analyzer smoke test.
+
+```sh
+ffmpeg -hide_banner -filters | grep -E 'libvmaf|scdet|colorspace|zscale|tonemap|yadif|tinterlace'
+ffmpeg -hide_banner -encoders | grep -E 'ffv1|libx264'
+./scripts/validate.sh
+```
+
+The [validation script](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/scripts/validate.sh) builds both C++ tools, runs their tests, checks shell and Python files, runs Python and Node tests, checks JSON, renders the sample site and lints rendered PHP when available. Check the output for skips even if the final line says `Validation passed.` To repeat just the C++ renderer and comparison tests, use `make quality-test`.
+
+| Check | Evidence and acceptance condition |
+| --- | --- |
+| HLS measurement | The [four-second case](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tools/quality-analyzer/test-smoke.sh#L25-L107) compares 120 pictures at 256 × 144. It checks frame and scene counts and recomputes the composite from individual measurements. |
+| Rate conversion | The [60-to-30 fps case](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tools/quality-analyzer/test-smoke.sh#L111-L143) requires 60 analyzed pictures, overall score above 99 and minimum frame pHash similarity above 99.9. The [filter graph](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tools/quality-analyzer/src/main.cpp#L690-L707) selects frames in the input time base before changing the time base and resetting timestamps. |
+| Stream choice | The [multistream and audio-first cases](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tools/quality-analyzer/test-smoke.sh#L145-L203) check an explicit global stream index and the default first video stream. |
+| Optional formats | The [interlace case](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tools/quality-analyzer/test-smoke.sh#L205-L253) checks reference-only deinterlacing. The [HDR case](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/tools/quality-analyzer/test-smoke.sh#L310-L347) checks five frames of HLG normalization when the filters are available. |
+
+One run with Python 3.14.7, Node 24.24.0 and FFmpeg 9.0.1 passed the renderer, JavaScript checks and the generated SDR and interlaced comparisons. Python discovered 91 tests. **82 passed and nine skipped** because PHP CLI was unavailable. PHP linting also did not run. The HDR case skipped because FFmpeg lacked `zscale`.
+
+## Check the Mac progress display
+
+This small check calls the formatting function with three sample messages. It runs without connecting to a server or opening Photos.
+
+```sh
+python3 - <<'PY'
+import contextlib, io, runpy
+status = runpy.run_path("tools/hls-gallery-manager.py")["print_status"]
+for progress, expected in [({"processing_fps": 0, "fps": 7}, "0"),
+                           ({"processing_fps": 52}, "52"), ({"fps": 19}, "19")]:
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        status({"progress": progress})
+    assert output.getvalue().split("FFmpeg FPS:")[-1].strip() == expected
+print("Three progress cases passed")
+PY
+```
+
+## Limits
+
+The quality analyzer compares time-aligned pictures from a source and an encode. These checks do not establish recovery after an inserted or missing scene. The [measurement guide](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/docs/QUALITY_ANALYSIS.md#measurement-method) explains the comparison at the encoded dimensions. Neither the command-line tests nor the [static sample library](https://ensomnia.net/hls-video-gallery/) verifies a particular server’s authentication, live playback on a physical device or network behavior.
+
+## Version history
 
 ## Unreleased
 

@@ -1,47 +1,24 @@
 # Mac Gallery Manager
 
-The Mac Gallery Manager uploads and manages source videos without requiring you
-to remember SSH paths. It can:
-
-- export the current selection or an entire user album from Apple Photos;
-- retrieve iCloud-backed originals through Photos when optimized storage is on;
-- use a private temporary directory and delete the export after upload;
-- upload local videos selected in Finder;
-- browse paged source videos in upload order, including queued and encoding items;
-- show source, processing, and stream details;
-- show current queue and FFmpeg status; and
-- permanently delete a source after an explicit confirmation.
-
-The utility uses macOS `osascript`, Python 3, SSH, and SCP. It stores connection
-settings, but no SSH or gallery passwords, in:
-
-```text
-~/Library/Application Support/HLS Video Gallery/manager.json
-```
-
-SSH connection sharing remains active for ten minutes, so password-based
-accounts normally prompt once per management session rather than once per file.
-SSH keys continue to work without a password prompt. The private control socket
-uses `~/.cache/hls-gallery-manager`, whose path deliberately contains no spaces
-for compatibility with OpenSSH's option parser.
+Select videos in Photos or Finder and send them to your gallery. Photos
+retrieves originals from iCloud as needed. The manager copies the files
+to the server and removes the temporary export.
 
 ## Install
 
-From a repository checkout:
+You’ll need Python 3, `osascript`, SSH and SCP on the Mac. Run the installer
+from a checkout on that Mac.
 
 ```bash
 ./scripts/install-mac-manager.sh
 ```
 
-Open `HLS Gallery Manager.command` from your home `Applications` folder. The
-first launch asks for:
+Open `HLS Gallery Manager.command` in your home `Applications` folder.
+Enter the hostname or IP, SSH username, remote gallery root and optional
+SSH private-key path. The root is the directory that contains `media/`.
+The manager adds `media/` to the path for you.
 
-1. server hostname or IP;
-2. SSH user;
-3. remote gallery root; and
-4. an optional SSH private-key path.
-
-An administrator can preconfigure those non-secret values:
+You can also supply the connection settings when installing.
 
 ```bash
 ./scripts/install-mac-manager.sh \
@@ -50,32 +27,49 @@ An administrator can preconfigure those non-secret values:
   --remote-root /var/www/html/videos
 ```
 
-The configured SSH user needs write access to the gallery's `media` directory.
-Uploads made by an administrator account are also supported when the server's
-media-permission watcher is enabled.
+The SSH user needs write access to the server’s `media/` directory. The
+media permission watcher also supports files uploaded by an administrator.
+
+Connection settings live in
+`~/Library/Application Support/HLS Video Gallery/manager.json`.
+The manager saves the path to your key if you supply one. It doesn’t save
+SSH or gallery passwords. SSH can reuse an open connection for ten minutes
+after the last session closes. Its private control socket lives under
+`~/.cache/hls-gallery-manager`.
 
 ## Photos and iCloud
 
-Open Photos, select one or more videos, and choose “Upload current Photos
-selection” in the manager. To send an album, choose “Upload a Photos album” and
-pick it from the numbered list.
+1. Select videos in Photos and choose **Upload current Photos selection**.
+   To send a whole album, choose **Upload a Photos album** and pick its number.
+2. Allow Terminal to control Photos if macOS asks. You can change this in
+   **System Settings → Privacy & Security → Automation**.
+3. Leave space on the Mac for the selected originals. With optimized storage,
+   Photos downloads any missing originals during export. The manager uses a
+   temporary directory and cleans it up when the transfer finishes.
 
-Photos exports the unmodified originals. When an original is only in iCloud,
-Photos downloads it during export. The manager needs temporary local space equal
-to the selected originals, but cleans that temporary export after the SCP
-transfer finishes.
+See Apple’s [Photos export instructions](https://support.apple.com/guide/photos/phtfa50fd1ec/mac).
 
-On first use, macOS asks whether Terminal may control Photos. If it was denied,
-enable Terminal under **System Settings → Privacy & Security → Automation**.
+## Finder and upload progress
 
-Apple documents that an optimized Photos library can export items without a
-separate manual iCloud download:
+Select **Choose video files in Finder** to pick one or more recordings.
+The manager prints the current file number and size. SCP transfers it under
+a temporary name. Once the transfer finishes, the manager renames the file
+so the scanner can pick it up. If a filename already exists, the interactive
+default is to skip it. Confirm replacement only if you intend to change
+that copy.
 
-<https://support.apple.com/guide/photos/phtfa50fd1ec/mac>
+Use **Browse server collection** to see queued, encoding and ready videos
+in upload order. **View video details** shows the source size, dates,
+duration, resolution and codec as they become available.
+
+**View processing status** shows the current job, queue and finish estimate
+when available. FFmpeg’s frames per second and speed describe the encode
+after the upload. A file can have finished transferring and still be in
+the queue.
 
 ## Command line
 
-The installed Python file also supports direct commands:
+From a configured checkout, run the command for the task you need.
 
 ```bash
 python3 tools/hls-gallery-manager.py photos-selection
@@ -84,13 +78,19 @@ python3 tools/hls-gallery-manager.py upload ~/Movies/example.mov
 python3 tools/hls-gallery-manager.py list --sort upload-newest --page 1
 python3 tools/hls-gallery-manager.py details 1
 python3 tools/hls-gallery-manager.py status
+```
+
+## Remove a recording
+
+Check the source shown in **View video details** before choosing **Delete a
+source video**. The command-line equivalent below selects item 1. Check
+the displayed path and type `DELETE` only if that’s the source you intend
+to remove.
+
+```bash
 python3 tools/hls-gallery-manager.py delete 1
 ```
 
-Uploads use an unrecognized temporary suffix and an atomic final rename, so the
-gallery scanner never processes a partially transferred file. Existing
-filenames are skipped unless replacement is confirmed.
-
-Deletion removes only the source video. The gallery scanner then removes the
-listing and retires its generated cache according to the configured retention
-period.
+Deletion permanently removes the server’s source file. The next scan
+removes the listing. Generated files follow the gallery’s
+[cache cleanup rules](OPERATIONS.md#cache-cleanup).

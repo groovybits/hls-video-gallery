@@ -789,8 +789,9 @@ def print_status(payload):
         source = source.get("relative") or source.get("relative_path") or source.get("name")
     if source:
         print("  Current:     {}".format(source))
-    if progress.get("fps"):
-        print("  FFmpeg FPS:  {}".format(progress["fps"]))
+    fps = progress.get("processing_fps", progress.get("fps"))
+    if fps is not None:
+        print("  FFmpeg FPS:  {}".format(fps))
     if progress.get("speed"):
         print("  Speed:       {}× real time".format(progress["speed"]))
 

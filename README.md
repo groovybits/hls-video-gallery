@@ -1,5 +1,7 @@
 # HLS Video Gallery
 
+Created by **Christi Kennedy** · [Engineering demos](https://ensomnia.net/lab/) · [Public sample library](https://ensomnia.net/hls-video-gallery/)
+
 A self-hosted, private video library for ordinary Apache servers. Drop source
 videos into one directory and the gallery builds a searchable catalog, cached
 10-second thumbnails, and phone-compatible HLS streams automatically.

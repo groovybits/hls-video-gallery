@@ -1,136 +1,59 @@
 # HLS Video Gallery
 
-Created by **Christi Kennedy** · [Engineering demos](https://ensomnia.net/lab/) · [Public sample library](https://ensomnia.net/hls-video-gallery/)
+By Christi Kennedy
 
-A self-hosted, private video library for ordinary Apache servers. Drop source
-videos into one directory and the gallery builds a searchable catalog, cached
-10-second thumbnails, and phone-compatible HLS streams automatically.
+Upload videos to your own server, find them in a private catalog and play
+them on demand. You can send someone a link to one recording and keep the
+rest of the list behind a login.
+
+[Watch Current](https://ensomnia.net/hls-video-gallery/?watch=current) opens
+a single video. [Open its report](https://ensomnia.net/hls-video-gallery/?video=current)
+to compare the 180p and 360p encodes and jump to a frame in the player.
+
+The [sample library](https://ensomnia.net/hls-video-gallery/) is a separate
+static site. Its three clips, watch links and precomputed reports are public.
+A video you open from your computer stays in your browser. Only the published
+clips have reports and share links.
+
+[More video tools](https://ensomnia.net/lab/)
+
+## How the private library works
+
+The full gallery runs on Apache. It serves recordings directly from your
+server, with no database or front-end build step. A CDN is optional. The
+built-in password-free guest links use Bunny.
+
+1. Copy a recording into `media/` or select it in Finder or Photos with the
+   [Mac Gallery Manager](docs/MAC_MANAGER.md). Uploads go to your server.
+2. The scanner waits for the file to settle, then runs FFmpeg. One decode
+   feeds both the HLS encoder and the thumbnail timeline. Each video appears
+   in the catalog as soon as it’s ready.
+3. Sign in, search by title or filename, or sort by upload date. Open a
+   recording and pick a thumbnail to start watching at that point.
+4. With [guest sharing](#share-one-video) enabled, click **Share** on a card
+   or **Copy guest link** on the player. Anyone with that link can watch that
+   version of the video. They don’t get a login or a list of the other videos.
+
+The supplied configuration keeps the catalog behind Apache Basic Auth.
+Visitors see a landing page with **Enter gallery**. Set `site.public_landing`
+to `false` to go straight to the login. The names, page text, images and
+colors come from your configuration.
 
 ![Default HLS Video Gallery social card](site/assets/default-social-card.png)
 
-The package has no database and no frontend build step. Branding, paths, colors,
-access control, encoding, content tags, and optional CDN behavior live in one
-JSON configuration file. The included taxonomy and default installation are
-neutral and work for any private video archive.
+## Install the gallery
 
-## What it includes
+### Prepare the server
 
-- H.264/AAC HLS playback with vendored hls.js for broad phone and laptop support.
-- Optional private OBS live streaming over RTMPS, with same-origin authenticated
-  HLS playback, reconnect handling, and opt-in replay archiving.
-- One configurable rendition, up to 1080p by default, without upscaling.
-- A single FFmpeg decode feeding both HLS and the thumbnail timeline.
-- Source-aware caching: unchanged videos are never re-encoded.
-- Automatic removal from the catalog when a source disappears; stale cache output
-  is retained briefly for safety and then cleaned.
-- Search, 10-item paging, modified/upload-order sorts, duration filters, filename
-  hints, optional visual tags, previous/next navigation, and filtered shuffle.
-- Source video/audio metadata, upload, creation, and modified dates, stream
-  details, and a visual timeline.
-- Live web and terminal telemetry for queue position, FPS, speed, ETA, current
-  thumbnail, sanitized FFmpeg parameters, and the active command.
-- Optional post-encode objective quality reports with standard and Phone VMAF,
-  SSIM, PSNR, 64-bit perceptual hashes, per-scene scores, and an interactive
-  scene/HLS-segment quality explorer that compares every metric over time in
-  both the gallery and the self-contained standalone HTML report.
-- A macOS manager for direct Photos/iCloud-original exports, safe uploads,
-  server inventory, processing status, details, and guarded source deletion.
-- Apache Basic Auth with bcrypt password hashes outside the document root.
-- An optional public teaser page that does not expose the catalog.
-- Optional Bunny Storage/CDN sync, signed delivery, and one-video guest links.
-- systemd services and timers with conservative permissions and load priorities.
+Start with a Linux server running systemd and Apache 2.4. You’ll need root
+access for installation, a working HTTPS virtual host, PHP 7.4 or newer
+configured to serve PHP files, and an existing Unix account for the site.
+The dependency script installs PHP CLI and Apache utilities. The web server
+and its PHP handler need to be in place separately.
 
-## Supported hosts
-
-The automated dependency installer supports:
-
-- AlmaLinux 9/10 and Rocky Linux 9/10.
-- Debian and Ubuntu releases that provide systemd, Apache, PHP, and FFmpeg.
-
-The AlmaLinux/Rocky path enables CRB, EPEL, and RPM Fusion, following the
-[AlmaLinux multimedia guidance](https://wiki.almalinux.org/series/system/SystemSeriesA06.html)
-and the [RPM Fusion Enterprise Linux repository](https://download1.rpmfusion.org/free/el/).
-Debian/Ubuntu use the distribution
-[FFmpeg package](https://packages.debian.org/search?keywords=ffmpeg).
-
-Other systemd-based distributions can work if you install these requirements
-yourself:
-
-- Apache 2.4 with `.htaccess`, rewrite, headers, Basic Auth, and authn-file support.
-- Apache proxy and proxy-http support when live streaming is enabled.
-- PHP 7.4 or newer.
-- Python 3.8 or newer.
-- FFmpeg/ffprobe with `libx264`, AAC, scale, MJPEG, and HLS support.
-- FFmpeg with `libvmaf`, plus a C++17 compiler and Make, when objective quality
-  analysis is enabled.
-- OpenSSL and `htpasswd`.
-- `curl`, a trusted CA bundle, and `tar` for the pinned MediaMTX installation
-  when live streaming is enabled.
-
-## Quick start
-
-Run these commands on the destination server:
-
-```bash
-git clone https://github.com/YOUR-ACCOUNT/hls-video-gallery.git
-cd hls-video-gallery
-
-sudo ./scripts/install-dependencies.sh
-
-cp config/gallery.example.json config/gallery.json
-cp config/users.example config/users.txt
-nano config/gallery.json
-nano config/users.txt
-
-sudo ./scripts/install.sh
-```
-
-At minimum, change:
-
-- `instance_id`
-- `install.document_root`
-- `install.owner`
-- `site.public_base_url`
-- `site.main_site_url`
-- every string in `brand`
-- the placeholder username and password in `config/users.txt`
-
-Then copy or upload videos into the printed `Media directory`. The scan timer
-notices stable files, processes one at a time, and publishes each completed video
-without waiting for the entire queue. A root-owned permission watcher safely
-normalizes supported source videos to the configured site account before the
-unprivileged scanner reads them.
-
-```bash
-cp my-video.mp4 /var/www/html/videos/media/
-hls-gallery-status-my-video-gallery --watch
-```
-
-The encoding queue is first-in, first-out by upload order. The gallery also
-offers “Recently uploaded” and “First uploaded” sorts independently from source
-modification dates.
-
-The `instance_id` is part of every systemd unit and status command, so multiple
-independent galleries can coexist on one server.
-
-### Mac uploads and collection management
-
-Install the double-clickable Mac manager from a repository checkout:
-
-```bash
-./scripts/install-mac-manager.sh
-```
-
-It can upload the current Photos selection or a complete Photos album, including
-iCloud-backed originals, without manually locating or downloading source files.
-It also browses queued and published sources in upload order, shows processing
-status, uploads Finder selections, and deletes a source after explicit
-confirmation. See [Mac Gallery Manager](docs/MAC_MANAGER.md).
-
-## Before installing
-
-The Apache virtual host must allow the gallery’s `.htaccess` rules. A typical
-Apache configuration is:
+Enable Apache rewrite, headers, Basic Auth and file-based authentication.
+Allow the gallery’s `.htaccess` rules in its own directory. Adjust this
+path to match `install.document_root`.
 
 ```apache
 <Directory "/var/www/html/videos">
@@ -139,85 +62,188 @@ Apache configuration is:
 </Directory>
 ```
 
-The public URL must already have a valid HTTPS certificate. If a reverse proxy
-terminates TLS, it should send `X-Forwarded-Proto: https`.
+If a reverse proxy terminates TLS, configure it to set
+`X-Forwarded-Proto: https` on HTTPS requests.
 
-Validate configuration and dependencies at any time:
+The dependency installer supports AlmaLinux 9 and 10, Rocky Linux 9 and 10,
+and Debian and Ubuntu releases with the required packages. On AlmaLinux and
+Rocky it enables CRB, EPEL and RPM Fusion. See the
+[AlmaLinux multimedia instructions](https://wiki.almalinux.org/series/system/SystemSeriesA06.html)
+and [RPM Fusion packages](https://download1.rpmfusion.org/free/el/).
+Debian and Ubuntu use the distribution’s [FFmpeg package](https://packages.debian.org/search?keywords=ffmpeg).
+
+For a manual setup, install Python 3.8 or newer, OpenSSL, `htpasswd`, FFmpeg
+and ffprobe. FFmpeg needs H.264 encoding through `libx264`, AAC, scaling,
+MJPEG and HLS. The optional analysis and live streaming sections below list
+their dependencies.
+
+### Configure the site
+
+Keep this checkout outside the web root. Run the following on the server.
 
 ```bash
-./scripts/validate.sh
+git clone https://github.com/groovybits/hls-video-gallery.git
+cd hls-video-gallery
+sudo ./scripts/install-dependencies.sh
+cp config/gallery.example.json config/gallery.json
+cp config/users.example config/users.txt
+chmod 600 config/users.txt
+nano config/gallery.json
+nano config/users.txt
+```
+
+| Setting | What to put there |
+| --- | --- |
+| `instance_id` | A unique name for this gallery’s systemd units and status commands. Keep it stable across updates. |
+| `install.document_root` | The absolute path to a dedicated, initially empty directory served by Apache. |
+| `install.owner` | The Unix account that owns the site files and runs the scanner. |
+| `site.public_base_url` | The full HTTPS gallery URL, including its path, with no trailing slash. |
+| `site.main_site_url` | The HTTPS address for the link back to your main site. |
+| `brand` | Your name, gallery title, page text and optional images. Review what a visitor will see on the landing page and a shared video. |
+| `access.basic_auth` | Leave this set to `true` to keep the list and video details private. |
+
+Replace the sample login in `config/users.txt`. Use one `username:password`
+pair per line. The installer writes bcrypt hashes outside the web root.
+The default private directory is `/etc/hls-video-gallery/<instance_id>`.
+See [Configuration](docs/CONFIGURATION.md) for paths, permissions and settings.
+
+### Install and check access
+
+```bash
+./scripts/install.sh --render-only
+sudo ./scripts/install.sh
 sudo ./scripts/doctor.sh --config config/gallery.json
 ```
 
-## Updating
+The first command checks the settings and renders the site and units under
+`build/rendered/`. The installer deploys the site and starts the services.
+The doctor checks the server’s dependencies and configuration.
 
-The installer is also the updater:
+Open the gallery in a signed-out browser. With the default settings, **Enter
+gallery** should ask for credentials. Check that `data/catalog.json` also
+requires a login before you put private recordings on the server.
 
-```bash
-git pull --ff-only
-sudo ./scripts/install.sh
-```
-
-Runtime media, catalogs, analysis results, and caches are preserved. If encoding
-settings or the pipeline format changes, one rebuild marker is created and each
-source is regenerated exactly once. Branding-only changes do not re-encode media.
-
-## Common operations
+Once you’ve verified the login, remove `config/users.txt` from the checkout.
+An installer run that finds the file rebuilds the login list from it.
+Use this command to add a viewer or change a password after that.
 
 ```bash
-# Browser-equivalent status in the terminal
-hls-gallery-status-my-video-gallery --watch
-
-# Include the full current queue and active FFmpeg command
-hls-gallery-status-my-video-gallery --watch --all --command
-
-# Follow encoder logs
-journalctl -fu hls-gallery-my-video-gallery-scan.service
-
-# Run a scan now
-systemctl start hls-gallery-my-video-gallery-scan.service
-
-# Add or replace a login without saving a plaintext password
 sudo ./scripts/add-user.sh viewer
-
-# Preview unused generated cache directories
-sudo -u www-data /var/www/html/videos/_tools/cleanup_cache.py --dry-run
-
-# Remove only unused generated cache directories
-sudo -u www-data /var/www/html/videos/_tools/cleanup_cache.py
 ```
 
-See [Operations](docs/OPERATIONS.md) for service names, logs, cache semantics,
-backups, and troubleshooting.
+## Upload, find and play a recording
 
-## Optional visual tags
-
-Visual analysis is off by default. It reads the already-generated thumbnails; it
-does not decode each source video a second time. Enable it in `gallery.json`, run
-the main installer, and then install the model runtime:
+The commands below use the sample instance name `my-video-gallery`, directory
+`/var/www/html/videos` and account `www-data`. Use the paths and status
+commands printed by your installer.
 
 ```bash
-sudo ./scripts/install-analyzer.sh
+cp my-video.mp4 /var/www/html/videos/media/
+hls-gallery-status-my-video-gallery --watch
 ```
 
-The model is intentionally low-priority and waits while FFmpeg is active or the
-configured load ceiling is exceeded. Detections and filename hints are displayed
-separately because neither should be treated as human-reviewed fact.
+The scanner checks for stable files on a timer. The default wait is 30 seconds
+from the last modification. A root-owned permission watcher makes supported
+uploads readable by the site account. The scanner processes one recording
+at a time, oldest upload first.
 
-## Optional objective quality analysis
+The default encode produces one H.264 stream, up to 1080p, with AAC if the
+source has audio. It avoids upscaling, targets six-second HLS segments
+and saves a thumbnail every ten seconds. The player uses browser HLS
+support or the bundled hls.js.
 
-Quality analysis is off by default. When enabled, a low-priority worker compares
-each finished HLS encode with its source at aligned 30 fps, caches the result for
-that exact source/settings version, and publishes overall, per-metric, and
-per-scene results. Its overview remains visible between timer runs, and completed
-overall, VMAF, SSIM, PSNR, and pHash scores appear on the main video cards. It
-waits for encoding and optional visual analysis instead of competing with them,
-is capped at two CPU cores, and checks the next queued video immediately after
-the prior run. Failed measurements use a short 30-second retry cooldown, and an
-idle or resource-waiting queue backs off to a lightweight 30-second poll.
+The library shows ten videos per page by default. Search, filter by length
+or tags, sort by upload time or modification time, and use **Previous**,
+**Next** or shuffle within the filtered list. **Media facts**, **Source
+tracks** and **Streaming renditions** show what came in and what the encoder
+produced.
 
-The normal dependency and application installers build the standalone C++
-analyzer and detailed-report renderer when the feature is enabled:
+**Recently uploaded** and **First uploaded** use the scanner’s recorded
+order. On the first scan of an existing collection, file modification times
+supply the initial upload dates. Later scans record when a new file first
+appears. The original creation and modification dates are separate.
+
+### Upload from a Mac
+
+Run this in a checkout on the Mac.
+
+```bash
+./scripts/install-mac-manager.sh
+```
+
+Open `HLS Gallery Manager.command` in your home Applications folder. Enter
+the server, SSH user and remote gallery root. The SSH account needs write
+access to `media/`. Choose a Finder file, your current Photos selection or
+a Photos album. Photos retrieves iCloud originals as needed.
+
+The manager transfers each file over SCP under a temporary name and renames
+it when the upload finishes. You can browse queued and published files,
+check processing status, inspect a recording or confirm a source deletion.
+[Mac Gallery Manager](docs/MAC_MANAGER.md) covers permissions and command-line use.
+
+## Share one video
+
+For a private library served directly from Apache, leave `cdn.provider` set
+to `none`. A link copied from the address bar still requires a gallery login.
+To give somebody access to just one video without a login, configure
+[Bunny Storage and CDN](docs/BUNNY_CDN.md).
+
+1. Create a Storage Zone and a Pull Zone backed by that storage. Enable token
+   authentication and allow the gallery origin in the Pull Zone’s CORS settings.
+2. Copy `config/bunny.example.env` to `config/bunny.env`, set mode `600` and
+   fill in the storage and delivery settings. Set `BUNNY_CORS_READY=1` after
+   checking CORS.
+3. In `config/gallery.json`, set `cdn.provider` to `bunny` and
+   `cdn.config_file` to `config/bunny.env`. Set `access.public_share_links`
+   to `true` and leave `access.basic_auth` enabled.
+4. Reinstall and check the sync status.
+
+```bash
+sudo ./scripts/install.sh
+hls-gallery-bunny-status-my-video-gallery
+```
+
+Bunny sync copies the completed streams and thumbnails for the catalog.
+Choosing **Share** determines which watch link you give someone. A signed-in
+viewer can play a recording from the server while it’s still syncing. The
+guest link needs that recording’s CDN copy to be ready.
+
+Open the copied `/watch/<token>` link in a separate signed-out browser.
+Check that the title, poster and video load and that the library still asks
+for a login. Anyone who receives or forwards the link can use it.
+
+The watch link is tied to the catalog’s version of the source. The signed
+CDN addresses it requests at playback time expire separately. Once the
+scanner drops that version after a rename, removal or replacement, the old
+watch link stops resolving. A viewer can still save or forward a copy of
+the video. See [Security](SECURITY.md).
+
+## Check the encode
+
+The status panel below the gallery shows queue position, processing speed,
+frames per second, the current thumbnail and estimated time remaining.
+At `2×`, FFmpeg processes two seconds of video per second of elapsed time.
+This panel tracks encoding after the upload. It doesn’t measure upload speed.
+
+```bash
+hls-gallery-status-my-video-gallery --watch --all --command
+sudo journalctl -fu hls-gallery-my-video-gallery-scan.service
+```
+
+The first command includes the queue and active FFmpeg command. The second
+follows the scanner log. Use either while a recording is being processed.
+
+### Compare the encode with its source
+
+The **Quality** control in the player selects a stream. The **Encoded
+quality report** measures what changed between the source and the encode.
+If a score drops, select that frame in the chart and watch the video there.
+
+Analysis is off by default. Set `quality_analysis.enabled` and
+`gallery.show_quality_analysis` to `true`. The first runs the worker. The
+second shows the results in the signed-in gallery. You’ll need a C++17
+compiler, Make and FFmpeg with `libvmaf`, `scdet`, `colorspace`, `zscale` and
+`tonemap`.
 
 ```bash
 sudo ./scripts/install-dependencies.sh
@@ -225,30 +251,61 @@ sudo ./scripts/install.sh
 hls-gallery-quality-status-my-video-gallery --watch
 ```
 
-See [Objective quality analysis](docs/QUALITY_ANALYSIS.md) for the scoring
-formula, HDR normalization, standalone CLI, generated reports, and operations.
+By default the analyzer scales the reference to the encoded picture size,
+aligns both videos at 30 fps and compares every aligned frame. The score
+combines standard VMAF, SSIM, PSNR and 64-bit perceptual hash similarity.
+The summary gives extra weight to the lowest-scoring tenth of the frames.
+Phone VMAF, when available, and temporal hash consistency are reported separately.
 
-## Optional private OBS live streaming
+Open a video to inspect scores by frame, scene or HLS segment, jump to the
+weakest scene, download JSON or CSV, or open the standalone HTML report.
+These reports can contain filenames and timing details. Keep them private.
 
-Live streaming is off by default. When enabled, OBS publishes H.264/AAC to the
-server over RTMPS. MediaMTX remuxes that stream into short HLS segments without
-decoding or re-encoding it, and Apache serves the HLS through the same hostname
-and Basic Auth as the gallery. Separate generated credentials also protect the
-loopback HLS reader and Control API from other local accounts. The live window
-appears below the gallery hero,
-starts muted for phone-compatible autoplay, and offers a clear tap-for-sound
-control. When no publisher is connected, it collapses to an offline card rather
-than showing an empty player.
+The worker waits for encoding and any enabled visual tagging to finish.
+It runs one comparison at a time with a two-core limit and reuses matching
+reports. The default retry delay is 30 seconds.
+[Objective quality analysis](docs/QUALITY_ANALYSIS.md) covers the formula, HDR handling and the standalone command for comparing a
+source and encode on demand.
 
-To enable it:
+### Find videos by what’s in the picture
+
+Filename hints work from the text in a filename. Optional visual analysis
+uses MobileCLIP2-S0 to score the categories in
+[`config/tags-general.json`](config/tags-general.json). The supplied labels
+cover activities, group size, setting and framing.
+
+Set `content_analysis.enabled` and `gallery.show_content_analysis` to `true`.
+Install the gallery first, then the model and its Python environment.
+
+```bash
+sudo ./scripts/install.sh
+sudo ./scripts/install-analyzer.sh
+```
+
+The worker samples every third cached thumbnail, up to 72 per video. Short
+events can fall between samples. The output is a set of labels for a video.
+It doesn’t identify people, draw boxes around objects or follow them from
+frame to frame.
+
+Under **All content tags**, choose **Visual analysis only** or **Filename
+hints only**. Open **Content signals** on a video to see the two sources
+side by side. Check the picture before relying on a label.
+
+## Stream live from OBS
+
+Live streaming is off by default. It uses RTMPS for publishing, MediaMTX to
+repackage H.264 and AAC as HLS, and Apache to serve the stream under the same
+hostname and login as the gallery. The player starts muted when autoplay is
+allowed. The panel shows an offline state when the broadcast ends.
 
 1. Provide a certificate and matching private key for the gallery hostname.
-2. Set `live_stream.enabled` to `true` and fill the `live_stream` section in
-   `config/gallery.json`.
-3. Keep `access.basic_auth` enabled.
-4. Open only the configured RTMPS TCP port in the host firewall, preferably
-   restricted to the broadcaster's source addresses.
-5. Run the normal dependency and application installers.
+   Enable Apache’s proxy and proxy-http modules. The installer also needs
+   `curl`, a trusted CA bundle and `tar`.
+2. Set `live_stream.enabled` to `true` in `config/gallery.json`, configure the
+   certificate paths and stream settings, and keep `access.basic_auth` enabled.
+3. Allow the configured RTMPS TCP port from the broadcaster’s addresses where
+   possible. Keep the MediaMTX HLS and control API listeners on loopback.
+4. Run the installers and check the status.
 
 ```bash
 sudo ./scripts/install-dependencies.sh
@@ -256,82 +313,104 @@ sudo ./scripts/install.sh
 hls-gallery-live-status-my-video-gallery --watch
 ```
 
-The application installer downloads and checksum-verifies the pinned MediaMTX
-release when the feature is enabled. OBS connection values and the generated
-publisher secret are stored in the root-only
-`PRIVATE_DIR/live-obs.txt`; they are intentionally not printed by the installer
-or written into browser configuration. A root-only Apache include replaces the
-viewer's gallery credential with a separate HLS-reader credential immediately
-before proxying; the credential never enters the document root or browser.
+The installer verifies the pinned MediaMTX download and generates separate
+publisher, HLS reader and API credentials. A root-only Apache include supplies
+the reader credentials to the local proxy.
 
-Use OBS's Custom service with the exact RTMPS server URL from that private file.
-The URL already includes the stream path and publisher authentication, so leave
-OBS's Stream Key field empty. A two-second keyframe interval is recommended.
-Sending a directly compatible H.264/AAC rendition lets the server remux instead
-of transcode, which keeps live CPU use low and leaves the normal encoding and
-analysis queues undisturbed.
+In OBS, choose **Custom** and copy the complete server URL from the root-only
+`live-obs.txt` in the private directory. The URL contains the publisher
+credentials. Keep it private and leave **Stream Key** empty. Use H.264 and
+AAC with a two-second keyframe interval.
 
-Replay archiving is off by default. If `live_stream.archive` is explicitly
-enabled, each completed MediaMTX fMP4 recording is atomically handed to
-`media/Live/` as a collision-safe timestamped MP4. The ordinary scanner then
-builds its thumbnails, VOD HLS, metadata, optional tags, and quality report.
-Live HLS is origin-delivered and is separate from the immutable Bunny VOD
-synchronization flow.
+Set `live_stream.archive` to `true` to save replays. The archive service moves
+completed recordings into `media/Live/` for the regular on-demand workflow.
+Live streams stay on the server. The scanner and analysis workers defer new
+work while a live session is active.
 
 See [Configuration](docs/CONFIGURATION.md#live_stream),
-[Operations](docs/OPERATIONS.md#live-streaming), and
-[Security](SECURITY.md#live-streaming) before opening the ingest port.
+[Operations](docs/OPERATIONS.md#live-streaming) and
+[Security](SECURITY.md#live-streaming).
 
-## Optional Bunny CDN and share links
+## Update and maintain the library
 
-Set `cdn.provider` to `bunny`, copy `config/bunny.example.env` to
-`config/bunny.env`, and fill in the Storage Zone and Pull Zone values. Public
-one-video links additionally require Bunny token authentication and correct CORS.
+Back up your recordings, configuration and private directory. From the
+checkout, update the code and rerun the installer.
 
-The web page obtains short-lived signed CDN paths at playback time. CDN secrets
-are never written into public JavaScript or the catalog.
-
-Follow [Bunny CDN setup](docs/BUNNY_CDN.md) before enabling
-`access.public_share_links`.
-
-## Repository layout
-
-```text
-config/       owner configuration examples, taxonomies, ignored secrets
-docs/         deployment and operations guides
-presets/      general-purpose starting configuration
-scripts/      validation, dependency, install, user, analyzer, and release tools
-site/         source templates and runtime application
-systemd/      rendered per-instance scan, analysis, CDN, and live-service templates
-tools/        macOS collection manager and standalone C++ quality tools
+```bash
+git pull --ff-only
+sudo ./scripts/install.sh
 ```
 
-More detail is in [Configuration](docs/CONFIGURATION.md),
-[Operations](docs/OPERATIONS.md), [Objective quality analysis](docs/QUALITY_ANALYSIS.md),
-and [Security](SECURITY.md).
+The installer preserves media, catalogs, analysis results and caches.
+Changing branding leaves the encodes alone. Changes to encoding settings
+or the pipeline version can trigger a rebuild.
 
-## Publishing to GitHub
+The scanner reuses a cached version when the source path, size and
+modification time match. Removing a source removes its listing on the next
+scan. Automatic cleanup retires old cache directories according to
+`encoding.cache_retention_seconds`.
 
-This directory is ready to be a normal Git repository:
+To run a scan on demand, start the service for your instance.
+
+```bash
+sudo systemctl start hls-gallery-my-video-gallery-scan.service
+```
+
+Preview which generated directories are unused before removing them.
+
+```bash
+sudo -u www-data /var/www/html/videos/_tools/cleanup_cache.py --dry-run
+```
+
+The manual cleanup below removes the unused generated directories immediately.
+
+```bash
+sudo -u www-data /var/www/html/videos/_tools/cleanup_cache.py
+```
+
+See [Operations](docs/OPERATIONS.md) for service names, logs, backup details
+and troubleshooting.
+
+## Repository and releases
+
+| Directory | Contents |
+| --- | --- |
+| `config/` | Sample settings, login template and tag definitions |
+| `docs/` | Setup and operating instructions |
+| `presets/` | Starting configurations |
+| `scripts/` | Setup, validation, user management and packaging |
+| `site/` | Gallery templates, player, PHP endpoints and workers |
+| `systemd/` | Service and timer templates |
+| `tools/` | Mac Gallery Manager and standalone quality analyzer |
+
+For a new checkout with no remote, add your own repository before publishing.
 
 ```bash
 git remote add origin git@github.com:YOUR-ACCOUNT/hls-video-gallery.git
 git push -u origin main
 ```
 
-Real configuration, plaintext bootstrap users, CDN credentials, media, generated
-data, and release files are ignored. Run `scripts/package-release.sh` after a
-commit to create a source archive, a cloneable Git bundle, and SHA-256 checksums
-in `dist/`.
-
-The bundle preserves history and branches:
+Keep local settings, credentials, source media, generated data and releases
+out of Git. Check what’s staged before committing. Run the repository checks
+from a checkout with Python 3, Node.js, Make and a C++17 compiler.
 
 ```bash
-git clone hls-video-gallery-1.0.0.bundle hls-video-gallery
+./scripts/validate.sh
+```
+
+The packaging script also needs `shasum`. After committing, run
+`./scripts/package-release.sh`. It validates the
+checkout and writes a source archive, Git bundle and SHA-256 checksums to
+`dist/`. The bundle contains the repository history and branches. Clone the
+bundle for the release you built.
+
+```bash
+git clone "dist/hls-video-gallery-$(cat VERSION).bundle" hls-video-gallery-copy
 ```
 
 ## License
 
-The application code is MIT licensed. The vendored hls.js distribution retains
-its own license notice in `site/assets/hls-LICENSE.txt`. Optional model packages
-and weights have their own upstream licenses; review them before redistribution.
+The gallery uses the [MIT license](LICENSE). The bundled hls.js distribution
+has its own [license notice](site/assets/hls-LICENSE.txt). Model packages and
+weights have separate upstream licenses. Check those terms before redistributing
+them.

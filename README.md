@@ -15,7 +15,8 @@ to compare the 180p and 360p encodes and jump to a frame in the player.
 The [sample library](https://ensomnia.net/hls-video-gallery/) is a separate
 static site. Its three clips, watch links and precomputed reports are public.
 A video you open from your computer stays in your browser. Only the published
-clips have reports and share links.
+clips have reports and share links. [Check or rebuild the sample gallery’s
+link preview](docs/public-demo/README.md).
 
 [More video tools](https://ensomnia.net/lab/)
 

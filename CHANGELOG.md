@@ -6,11 +6,17 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Source at b5f24cb](https://github.com/groovybits/hls-video-gallery/tree/b5f24cbea5104b2d8053d7450ff34229c904a8c1) · [History through b5f24cb](https://github.com/groovybits/hls-video-gallery/commits/b5f24cbea5104b2d8053d7450ff34229c904a8c1/) · [Installation guide](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/README.md) · [Public sample report](https://ensomnia.net/hls-video-gallery/?video=current)
 
-The gallery turns uploaded recordings into HLS playlists and thumbnail timelines. Its optional quality analyzer compares the selected source stream with an encoded rendition. The latest change preserves the requested time when a viewer selects one of the last pictures in a report or thumbnail strip.
+The gallery turns uploaded recordings into HLS playlists and thumbnail timelines. Its optional quality analyzer compares the selected source stream with an encoded rendition. The installed player preserves the requested time when a viewer selects one of the last pictures in a report or thumbnail strip.
 
 ## Changelog
 
 Version numbers follow the repository’s [changelog](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/CHANGELOG.md) and [VERSION file](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/VERSION). The reviewed snapshot still identifies itself as **1.5.2**. The subsequent changes have no separate version number. Each short hash links to one commit, including the merges for the first five pull requests.
+
+### Public Gallery previews · December 20, 2026
+
+The [sample gallery](https://ensomnia.net/hls-video-gallery/) now has a dedicated 1200 × 630 card built from Alpine light, Current and Orbit. Its static head includes a canonical URL, Open Graph and X card tags, large preview settings and CollectionPage structured data. The watch and report links share this preview. The private Gallery and guest link settings are unchanged.
+
+[Build and verify the card](https://github.com/groovybits/hls-video-gallery/blob/a86bdc8f5a5c4c831d08af2cf767e5bcfc5c5f89/docs/public-demo/README.md) · [Preview tests](https://github.com/groovybits/hls-video-gallery/blob/a86bdc8f5a5c4c831d08af2cf767e5bcfc5c5f89/docs/public-demo/test_preview.py) · [Generator and tests](https://github.com/groovybits/hls-video-gallery/commit/a86bdc8f5a5c4c831d08af2cf767e5bcfc5c5f89) · [Earlier changelog and verification guide](https://github.com/groovybits/hls-video-gallery/commit/c944fc771bf049606a088b99e14f22879a515035)
 
 ### After 1.5.2
 

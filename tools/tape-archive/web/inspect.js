@@ -163,7 +163,7 @@
         piece("03   Review","Inspect","Compare the source and encode. Jump straight to the weakest segment and see what changed."),
         piece("04   Deliver","Share","Copy a watch link for a published sample. The full system also supports signed guest links and optional CDN delivery.")),
       help("What runs in this demo?","The three sample clips and their measurements were prepared offline. This website serves the finished catalog and media over HTTPS. Import opens a local preview. Persistent uploads, access control, signed links and CDN distribution are available in the full deployment workflow or require server setup. The sample watch links are public."),
-      help("What is the score on each card?","Each card shows the gallery analyzer’s summary score for the 360p rendition. Open the clip to compare the two levels, inspect the frame scores, and see how the result changes when both encodes are shown at the same size."));
+      help("What is the score on each card?","Each card shows the summary score for the 360p rendition. Open the clip to compare the two levels, inspect the frame scores, and see how the result changes when both encodes are shown at the same size."));
     return area
   }
   function share(item){
@@ -184,7 +184,7 @@
     "Peak signal-to-noise ratio at the same display size, in dB. Higher is better.",
     "A no-reference banding indicator. Lower means less detected banding. Check smooth gradients by eye.",
     "Composite of VMAF, SSIM, luma PSNR and hash similarity at the encoded size. Higher is better.",
-    "The gallery’s per-frame DCT hash similarity, in percent. A high value alone says little about compression damage.",
+    "Per-frame DCT hash similarity, in percent. A high value alone says little about compression damage.",
     "VMAF with the source resized to the encoded dimensions. Compare with Display VMAF to see the cost of lost detail."
   ];
   function inspector(item,v,quality){
@@ -278,7 +278,7 @@
       append(el("div","flow left"),button("− Frame",()=>seek(frame-1)),button("+ Frame",()=>seek(frame+1)),worst,follow),ex,
       jump("Explore frame alignment in the lab ↗","/lab/#framealign","back-link"),
       el("h3","","Segments at a common display size"),blocks,dynamic,
-      help("Why can the scores disagree?","The gallery compares each encode with a reference at its own resolution. Display VMAF compares both at 640 × 360, so the detail lost by a smaller rendition matters. On Current the 180p composite beats 360p, but the picture shown at the same size scores lower. Choose a viewing size before deciding on a bitrate."),
+      help("Why can the scores disagree?","TapeDeck compares each encode with a reference at its own resolution. Display VMAF compares both at 640 × 360, so the detail lost by a smaller rendition matters. On Current the 180p composite beats 360p, but the picture shown at the same size scores lower. Choose a viewing size before deciding on a bitrate."),
       help("How the measurements were made","HLS quality analyzer 1.1.1 compared 192 reference frames with each rendition at 24 fps. Its frame score weights standard VMAF 50%, SSIM 20%, luma PSNR 15% and hash similarity 15%. The summary weights the overall mean 70% and the lowest tenth 30%. Display measurements use FFmpeg 9.0.1 and libvmaf 3.2.0, with Lanczos upscaling for 180p. Each segment spans 48 frames. These measurements describe three synthetic clips. They cannot predict every viewer’s experience."));paint();
     const visual=el("section","measurement");const palette=el("div","palette");
     d.swatches.forEach(([hex,pct])=>{const s=svgItem("svg",{viewBox:"0 0 50 10",preserveAspectRatio:"none","aria-hidden":"true"});s.appendChild(svgItem("rect",{width:50,height:10,fill:hex}));append(palette,append(el("div","swatch"),s,el("small","",hex+" · "+fix(pct)+"%")))});
@@ -290,10 +290,10 @@
 
 
   function renderLibrary() {
-    document.title = "HLS Video Gallery · Ensomnia";
+    document.title = "TapeDeck · GroovyVideoBench HLS test tapes · Ensomnia Labs";
     var hero = el("div", "hero");
-    append(hero, el("span","eyebrow","Ensomnia Labs  /  HLS Video Gallery"),el("h1", "", "Test tape archive"),
-      el("p", "", "Stream a test tape, step through the frame maps or open both encodes on the bench. Powered by GroovyVideoBench, Rust FrameAlign and FFmpeg PHAlign."));
+    append(hero, el("span","eyebrow","Ensomnia Labs  /  GroovyVideoBench"),el("h1", "", "TapeDeck"),
+      el("p", "", "Play a test tape over HLS. Inspect the frames matched by FrameAlign and the FFmpeg filter, or open the 360p and 180p encodes side by side on the bench."));
     append(hero,append(el("div","flow left archive-link"),
       jump("Open the tape shelf ↗","bench.html#shelf","action primary"),jump("My decks","bench.html"),jump("Ensomnia Labs","/lab/","back-link")));
     var grid = el("section", "grid");
@@ -429,8 +429,8 @@
     var sequence = catalog.items;
     var position = sequence.indexOf(item);
     var navigation = el("nav", "detail-navigation");
-    navigation.setAttribute("aria-label", "Move between gallery videos");
-    var back = el("a", "back-link", "← Gallery");
+    navigation.setAttribute("aria-label", "Move between TapeDeck videos");
+    var back = el("a", "back-link", "← TapeDeck");
     back.href = routeHref(null);
     back.addEventListener("click", function (event) {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -458,10 +458,10 @@
 
   function renderDetail(item) {
     var displayTitle = item.title;
-    document.title = displayTitle + " · HLS Video Gallery · Ensomnia";
+    document.title = displayTitle + " · TapeDeck · GroovyVideoBench";
     const isWatch=new URLSearchParams(location.search).has("watch");
     if(isWatch){
-      append(app,append(el("div","detail-navigation"),jump("← Published examples","./","back-link"),jump("View quality report",routeHref(item.id),"back-link")),el("h1","clip-title",displayTitle));
+      append(app,append(el("div","detail-navigation"),jump("← TapeDeck","./","back-link"),jump("View quality report",routeHref(item.id),"back-link")),el("h1","clip-title",displayTitle));
     }else{
       append(app, buildDetailNavigation(item), el("h1", "clip-title", displayTitle), share(item));
     }

@@ -1,11 +1,14 @@
-# HLS Video Gallery
+# TapeDeck · GroovyVideoBench
 
-**1.5.4 · [Suite Beta 10](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.10)** · [Rebuild the public tape catalog](tools/tape-archive/) · [Changelog](CHANGELOG.md)
-
+**Release reference · 1.5.4 · [Suite Beta 10](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.10)** · [Rebuild the public tape catalog](tools/tape-archive/) · [Changelog](CHANGELOG.md)
 
 By Christi Kennedy
 
 [Full changelog](CHANGELOG.md) · [Reproduce the tests](CHANGELOG.md#reproduce-the-final-frame-regression) · [All commits](https://github.com/groovybits/hls-video-gallery/commits/main/)
+
+TapeDeck is the HLS library in GroovyVideoBench. [Browse the public tapes](https://ensomnia.net/hls-video-gallery/) to play an example and inspect its frame maps, or [install your own library](#install-the-gallery) for private recordings.
+
+The repository keeps its original `hls-video-gallery` name. Existing watch links, commands, service names, saved tapes and storage paths still work.
 
 [Open the tape shelf](https://ensomnia.net/hls-video-gallery/bench.html#shelf) in GroovyVideoBench to play both HLS renditions, save a local comparison or open another window. The [Rust archive builder](tools/tape-archive/) provides the streaming test catalog and separate FrameAlign CLI and FFmpeg reports.
 
@@ -55,7 +58,7 @@ Visitors see a landing page with **Enter gallery**. Set `site.public_landing`
 to `false` to go straight to the login. The names, page text, images and
 colors come from your configuration.
 
-![Default HLS Video Gallery social card](site/assets/default-social-card.png)
+![Default private library social card](site/assets/default-social-card.png)
 
 ## Install the gallery
 

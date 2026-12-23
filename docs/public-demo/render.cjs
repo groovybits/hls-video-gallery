@@ -34,7 +34,8 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.
         <image xlink:href="${embed("assets/mark.svg", "svg+xml")}" x="438" y="38" width="49" height="49"/>
         <text x="502" y="76" font-size="37" letter-spacing="-1.1">Ensomnia <tspan fill="#94e8ce">Labs</tspan></text>
         ${shots.join("")}
-        <text x="600" y="479" font-size="71" text-anchor="middle" letter-spacing="-3">HLS Video <tspan font-family="Georgia, serif" font-style="italic" font-weight="normal" fill="#a4f3df">Gallery</tspan></text>
+        <text x="600" y="459" font-size="71" text-anchor="middle" letter-spacing="-3">Tape<tspan font-family="Georgia, serif" font-style="italic" font-weight="normal" fill="#a4f3df">Deck</tspan></text>
+        <text x="600" y="502" font-size="26" text-anchor="middle" fill="#cde6ff">GroovyVideoBench · HLS test tapes</text>
     </g>
     ${timeline.join("")}
     <path d="M700 514h16v12l-8 8-8-8zM708 534v51" fill="#fff" stroke="#fff" stroke-width="3"/>

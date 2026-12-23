@@ -1,6 +1,7 @@
 import json
 import re
 import unittest
+from pathlib import Path
 from html.parser import HTMLParser
 
 import preview
@@ -57,6 +58,20 @@ class PreviewTest(unittest.TestCase):
             self.assertEqual(tags[prefix + "image:alt"], page["image"]["caption"])
             self.assertEqual(tags[prefix + "title"], page["name"])
             self.assertEqual(tags[prefix + "description"], tags["description"])
+
+    def test_tapedeck_template_matches_preview(self):
+        root = Path(__file__).resolve().parents[2] / "tools/tape-archive/web"
+        html = (root / "index.html").read_text(encoding="utf-8")
+        self.assertIn(preview.metadata(), html)
+        self.assertIn("TapeDeck", preview.TITLE)
+        self.assertIn("GroovyVideoBench", preview.TITLE)
+        self.assertEqual(preview.CARD, "tapedeck-v1.jpg")
+        self.assertEqual(preview.URL, "https://ensomnia.net/hls-video-gallery/")
+        script = (root / "inspect.js").read_text(encoding="utf-8")
+        self.assertIn('document.title = "' + preview.TITLE + '"', script)
+        self.assertIn('jump("Open the tape shelf ↗","bench.html#shelf"', script)
+        self.assertIn('"bench.html#tape-"+item.id', script)
+        self.assertIn('new URL("?watch="+item.id,location.href)', script)
 
     def test_rerun_preserves_player(self):
         after = preview.render(BEFORE)

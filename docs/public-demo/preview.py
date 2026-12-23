@@ -6,13 +6,13 @@ from html import escape
 from pathlib import Path
 
 URL = "https://ensomnia.net/hls-video-gallery/"
-TITLE = "HLS Video Gallery · Ensomnia Labs"
+TITLE = "TapeDeck · GroovyVideoBench HLS test tapes · Ensomnia Labs"
 DESCRIPTION = (
-    "Watch three animated clips in adaptive HLS, compare the 180p and 360p encodes "
-    "and step through quality reports frame by frame."
+    "Stream three HLS test tapes, inspect the FrameAlign and FFmpeg frame maps, "
+    "and compare 360p and 180p encodes in GroovyVideoBench."
 )
-CARD = "gallery-v1.jpg"
-ALT = "Ensomnia Labs HLS Video Gallery. A mountain sunrise, a blue waveform and an eclipse above a video timeline."
+CARD = "tapedeck-v1.jpg"
+ALT = "TapeDeck, the GroovyVideoBench HLS test tapes. A mountain sunrise, a blue waveform and an eclipse above a timeline."
 LAB = "https://ensomnia.net/lab/"
 
 
@@ -52,7 +52,7 @@ def metadata():
 def render(html):
     if 'href="/lab/"' not in html or 'src="assets/inspect.js?v=' not in html:
         raise ValueError("Expected the static Ensomnia sample site")
-    original = re.search(r'<title>HLS Video Gallery .*?(?=\n  <link rel="icon")', html, re.S)
+    original = re.search(r'<title>(?:HLS Video Gallery|TapeDeck) · .*?(?=\n  <link rel="icon")', html, re.S)
     if not original or "</head>" in original[0]:
         raise ValueError("Check the gallery title, icon and head before updating")
     allowed = (

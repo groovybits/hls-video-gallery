@@ -1,4 +1,4 @@
-# Streaming test tapes
+# TapeDeck · Streaming test tapes for GroovyVideoBench
 
 This Rust builder supplies the [public HLS catalog](https://ensomnia.net/hls-video-gallery/) and the paired MP4 files used by the [GroovyVideoBench tape window](https://ensomnia.net/hls-video-gallery/bench.html#shelf). It runs offline after fixture preparation. The existing authenticated PHP library remains separate. This preview has no upload service.
 
@@ -28,4 +28,4 @@ These counts measure coverage on the published encodes. They say nothing about g
 
 ## Stage the static interface
 
-Copy the generated assets and media into a disposable copy of the **public** static gallery with its existing posters, thumbnails, fallback files, HLS player and licenses. Then run `python3 web/render.py STAGE` and the [shared player builder](https://github.com/groovybits/videobench/tree/main/tools/tape-window). Keep the existing MIT and hls.js notices. Check both ordinary and generic MPEG-TS media types before deploying. Never use a private library as a public stage.
+Copy the generated assets and media into a disposable copy of the **public** static gallery with its existing posters, thumbnails, fallback files, HLS player and licenses. Then run `python3 web/render.py STAGE` and the [shared player builder](https://github.com/groovybits/videobench/tree/main/tools/tape-window). Build the [TapeDeck link preview](../../docs/public-demo/README.md) from the public posters. Keep the existing MIT and hls.js notices. Check both ordinary and generic MPEG-TS media types before deploying. Never use a private library as a public stage.

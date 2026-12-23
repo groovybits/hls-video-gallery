@@ -1,4 +1,4 @@
-# HLS Video Gallery · Changelog and tests
+# TapeDeck · Changelog and tests
 
 By [Christi Kennedy](https://github.com/groovybits)
 
@@ -7,6 +7,11 @@ By [Christi Kennedy](https://github.com/groovybits)
 [Source at b5f24cb](https://github.com/groovybits/hls-video-gallery/tree/b5f24cbea5104b2d8053d7450ff34229c904a8c1) · [History through b5f24cb](https://github.com/groovybits/hls-video-gallery/commits/b5f24cbea5104b2d8053d7450ff34229c904a8c1/) · [Installation guide](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/README.md) · [Public sample report](https://ensomnia.net/hls-video-gallery/?video=current)
 
 The gallery turns uploaded recordings into HLS playlists and thumbnail timelines. Its optional quality analyzer compares the selected source stream with an encoded rendition. The installed player preserves the requested time when a viewer selects one of the last pictures in a report or thumbnail strip.
+
+## Unreleased · TapeDeck in GroovyVideoBench
+
+* The public HLS library is now called **TapeDeck**. Its home, watch and report views share the new name. The [link preview](docs/public-demo/README.md) uses the same three public posters.
+* Existing `hls-video-gallery` URLs, install commands, package names, storage paths and report fields remain compatible. The recordings and measurements are unchanged.
 
 ## 1.5.4 · [Suite Beta 10](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.10)
 

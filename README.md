@@ -1,6 +1,6 @@
 # HLS Video Gallery
 
-**1.5.3 · [Suite Beta 8](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.8)** · [Rebuild the public tape catalog](tools/tape-archive/) · [Changelog](CHANGELOG.md)
+**1.5.3 · [Suite Beta 9](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.9)** · [Rebuild the public tape catalog](tools/tape-archive/) · [Changelog](CHANGELOG.md)
 
 
 By Christi Kennedy
@@ -8,6 +8,10 @@ By Christi Kennedy
 [Full changelog](CHANGELOG.md) · [Reproduce the tests](CHANGELOG.md#reproduce-the-final-frame-regression) · [All commits](https://github.com/groovybits/hls-video-gallery/commits/main/)
 
 [Open the tape shelf](https://ensomnia.net/hls-video-gallery/bench.html#shelf) in GroovyVideoBench to play both HLS renditions, save a local comparison or open another window. The [Rust archive builder](tools/tape-archive/) provides the streaming test catalog and separate FrameAlign CLI and FFmpeg reports.
+
+Beta 9 uses [Gallery 1.5.3](https://github.com/groovybits/hls-video-gallery/tree/98cc32d11164d0c5f7bc5dd1ac7e93dfb145900e) and the [shared player](https://github.com/groovybits/videobench/tree/cfe8d4ce105ffa1635be0b8058c218bf35873baa/tools/tape-window). In **My tapes**, open a saved comparison or choose **Report** to download its measurements and capture warnings. Local tape saves copy both active videos into browser storage. Clearing site data can erase them.
+
+For a fresh native comparison, use [framealign 0.3.0-beta.9](https://crates.io/crates/framealign/0.3.0-beta.9) and [ffmpeg-phalign 0.2.0-beta.9](https://crates.io/crates/ffmpeg-phalign/0.2.0-beta.9) with the [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/b3ebbab47f0c412bb9d933e02752f2322a950082/BRIDGE.md). See the [suite manifest](https://github.com/groovybits/videobench/blob/cfe8d4ce105ffa1635be0b8058c218bf35873baa/suite.json) for the exact source revisions.
 
 ## Self-hosted recordings
 

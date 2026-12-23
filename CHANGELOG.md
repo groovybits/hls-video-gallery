@@ -8,6 +8,11 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 The gallery turns uploaded recordings into HLS playlists and thumbnail timelines. Its optional quality analyzer compares the selected source stream with an encoded rendition. The installed player preserves the requested time when a viewer selects one of the last pictures in a report or thumbnail strip.
 
+## 1.5.4 · [Suite Beta 10](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.10)
+
+* The setup script and release metadata now identify Gallery 1.5.4. The [tape window](https://github.com/groovybits/videobench/tree/suite-v0.2.0-beta.10/tools/tape-window) and native build links point to the versions in the [suite manifest](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/suite.json). Existing HLS recordings, measurements and local save behavior are unchanged.
+* Use [GroovyVideoBench experiments](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/EXPERIMENTS.md) for new encodes and repeatable comparisons from a local master.
+
 ## December 23, 2026 · [Suite Beta 9](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.9)
 
 * The suite keeps [Gallery 1.5.3](https://github.com/groovybits/hls-video-gallery/tree/98cc32d11164d0c5f7bc5dd1ac7e93dfb145900e) and its existing catalog. The [GroovyVideoBench tape window](https://github.com/groovybits/videobench/tree/cfe8d4ce105ffa1635be0b8058c218bf35873baa/tools/tape-window) now carries capture warnings with a saved comparison. Reopen a tape to review the active files or download its saved report.

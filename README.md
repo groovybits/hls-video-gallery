@@ -1,6 +1,6 @@
 # HLS Video Gallery
 
-**1.5.3 · [Suite Beta 9](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.9)** · [Rebuild the public tape catalog](tools/tape-archive/) · [Changelog](CHANGELOG.md)
+**1.5.4 · [Suite Beta 10](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.10)** · [Rebuild the public tape catalog](tools/tape-archive/) · [Changelog](CHANGELOG.md)
 
 
 By Christi Kennedy
@@ -9,9 +9,11 @@ By Christi Kennedy
 
 [Open the tape shelf](https://ensomnia.net/hls-video-gallery/bench.html#shelf) in GroovyVideoBench to play both HLS renditions, save a local comparison or open another window. The [Rust archive builder](tools/tape-archive/) provides the streaming test catalog and separate FrameAlign CLI and FFmpeg reports.
 
-Beta 9 uses [Gallery 1.5.3](https://github.com/groovybits/hls-video-gallery/tree/98cc32d11164d0c5f7bc5dd1ac7e93dfb145900e) and the [shared player](https://github.com/groovybits/videobench/tree/cfe8d4ce105ffa1635be0b8058c218bf35873baa/tools/tape-window). In **My tapes**, open a saved comparison or choose **Report** to download its measurements and capture warnings. Local tape saves copy both active videos into browser storage. Clearing site data can erase them.
+Beta 10 uses [Gallery 1.5.4](https://github.com/groovybits/hls-video-gallery/tree/suite-v0.2.0-beta.10) and the [shared player](https://github.com/groovybits/videobench/tree/suite-v0.2.0-beta.10/tools/tape-window). In **My tapes**, open a saved comparison or choose **Report** to download its measurements and capture warnings. Local tape saves copy both active videos into browser storage. Clearing site data can erase them.
 
-For a fresh native comparison, use [framealign 0.3.0-beta.9](https://crates.io/crates/framealign/0.3.0-beta.9) and [ffmpeg-phalign 0.2.0-beta.9](https://crates.io/crates/ffmpeg-phalign/0.2.0-beta.9) with the [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/b3ebbab47f0c412bb9d933e02752f2322a950082/BRIDGE.md). See the [suite manifest](https://github.com/groovybits/videobench/blob/cfe8d4ce105ffa1635be0b8058c218bf35873baa/suite.json) for the exact source revisions.
+For a fresh native comparison, use [framealign 0.3.0-beta.10](https://crates.io/crates/framealign/0.3.0-beta.10) and [ffmpeg-phalign 0.2.0-beta.10](https://crates.io/crates/ffmpeg-phalign/0.2.0-beta.10) with the [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/suite-v0.2.0-beta.10/BRIDGE.md). See the [suite manifest](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/suite.json) for the exact source revisions.
+
+To create your own variants from a local master, use [GroovyVideoBench experiments](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/EXPERIMENTS.md) on Mac or from the command line. The public tape catalog keeps its existing recordings and measurements.
 
 ## Self-hosted recordings
 

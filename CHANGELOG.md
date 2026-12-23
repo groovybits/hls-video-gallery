@@ -8,6 +8,10 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 The gallery turns uploaded recordings into HLS playlists and thumbnail timelines. Its optional quality analyzer compares the selected source stream with an encoded rendition. The installed player preserves the requested time when a viewer selects one of the last pictures in a report or thumbnail strip.
 
+## December 23, 2026 · Test archive preview
+
+[Rebuild the three public tapes](tools/tape-archive/) with Rust, FrameAlign and FFmpeg. Review each map, coverage and paired SSIM, download JSON and open the tape on GroovyVideoBench. The hosted previews use the existing public HLS streams. The authenticated library and historical releases are unchanged.
+
 ## Changelog
 
 Version numbers follow the repository’s [changelog](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/CHANGELOG.md) and [VERSION file](https://github.com/groovybits/hls-video-gallery/blob/b5f24cbea5104b2d8053d7450ff34229c904a8c1/VERSION). The reviewed snapshot still identifies itself as **1.5.2**. The subsequent changes have no separate version number. Each short hash links to one commit, including the merges for the first five pull requests.

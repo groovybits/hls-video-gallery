@@ -6,10 +6,10 @@ from html import escape
 from pathlib import Path
 
 URL = "https://ensomnia.net/hls-video-gallery/"
-TITLE = "TapeDeck · GroovyVideoBench HLS test tapes · Ensomnia Labs"
+TITLE = "TapeDeck · GroovyVideoBench HLS library by Ensomnia Labs"
 DESCRIPTION = (
-    "Stream three HLS test tapes, inspect the FrameAlign and FFmpeg frame maps, "
-    "and compare 360p and 180p encodes in GroovyVideoBench."
+    "Your video lab. From signal to screen. Stream three HLS test tapes, "
+    "compare 360p and 180p at the same size and inspect FrameAlign and FFmpeg frame maps."
 )
 CARD = "tapedeck-v1.jpg"
 ALT = "TapeDeck, the GroovyVideoBench HLS test tapes. A mountain sunrise, a blue waveform and an eclipse above a timeline."
@@ -25,6 +25,8 @@ def metadata():
         "@context": "https://schema.org", "@type": "CollectionPage",
         "url": URL, "name": TITLE, "description": DESCRIPTION, "inLanguage": "en",
         "image": image, "author": author,
+        "publisher": {"@type": "Organization", "name": "Ensomnia Labs",
+                      "slogan": "The lab that never sleeps.", "url": LAB},
         "isPartOf": {"@type": "CollectionPage", "url": LAB, "name": "Ensomnia Labs"},
     }
     data = json.dumps(page, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")

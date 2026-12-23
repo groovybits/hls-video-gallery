@@ -2,6 +2,10 @@
 
 **Release reference · 1.5.4 · [Suite Beta 12](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.12)** · [Rebuild the public tape catalog](tools/tape-archive/) · [Changelog](CHANGELOG.md)
 
+**[GroovyVideoBench](https://ensomnia.net/lab/videobench/) · Your video lab. From signal to screen.**
+
+[Ensomnia Labs](https://ensomnia.net/lab/) · The lab that never sleeps.
+
 By Christi Kennedy
 
 [Full changelog](CHANGELOG.md) · [Reproduce the tests](CHANGELOG.md#reproduce-the-final-frame-regression) · [All commits](https://github.com/groovybits/hls-video-gallery/commits/main/)
@@ -17,6 +21,14 @@ Beta 12 uses [archive version 1.5.4](https://github.com/groovybits/hls-video-gal
 For a fresh native comparison, use [framealign 0.3.0-beta.10](https://crates.io/crates/framealign/0.3.0-beta.10) and [ffmpeg-phalign 0.2.0-beta.10](https://crates.io/crates/ffmpeg-phalign/0.2.0-beta.10) with the [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/suite-v0.2.0-beta.12/BRIDGE.md). See the [suite manifest](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.12/suite.json) for the exact source revisions.
 
 To create your own variants from a local master, use [GroovyVideoBench experiments](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.12/EXPERIMENTS.md) on Mac or from the command line. The public tape catalog keeps its existing recordings and measurements.
+
+## Try an experiment
+
+Open [Current](https://ensomnia.net/hls-video-gallery/?video=current). Its 180p encode wins on the composite score at its own resolution. At the same display size, 360p scores higher. Watch the weakest segment in both versions to see where detail changed.
+
+For a repeatable recipe, start with a broadcast master or a streaming clip. Hold the scene, resolution and frame rate steady. Vary only the bitrate, then compare file size, matched frames and visible detail.
+
+**Planned work.** Groovy Super Intelligence (GSI 🇺🇸) would use measurements from a run to suggest a recipe for your next experiment. You would review the settings and decide whether to run it. A shared media catalog with editorial review and publishing is a separate future project.
 
 ## Self-hosted recordings
 

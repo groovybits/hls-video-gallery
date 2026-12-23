@@ -156,13 +156,14 @@
   const help=(title,desc)=>append(el("details","info"),el("summary","",title),el("p","caption",desc));
   function notes(){
     const area=el("section","footnotes");
-    append(area,el("h2","","From a private library to a public link"),
+    append(area,el("h2","","How a test tape reaches your screen"),
       append(el("div","flowsteps"),
         piece("01   Bring in video","Ingest","The full system accepts finished source files from a Mac or a watched folder."),
         piece("02   Prepare","Encode","FFmpeg builds playlists, segments and thumbnails. These three samples have two HLS levels."),
         piece("03   Review","Inspect","Compare the source and encode. Jump straight to the weakest segment and see what changed."),
         piece("04   Deliver","Share","Copy a watch link for a published sample. The full system also supports signed guest links and optional CDN delivery.")),
-      help("What runs in this demo?","The three sample clips and their measurements were prepared offline. This website serves the finished catalog and media over HTTPS. Import opens a local preview. Persistent uploads, access control, signed links and CDN distribution are available in the full deployment workflow or require server setup. The sample watch links are public."),
+      help("What happens to files I open here?","Import opens a preview in your browser. Your file stays on this device. The three public test tapes and their reports were prepared offline. Hosting your own library requires a separate server."),
+      help("What experiment could I try?","On Current, compare the 180p and 360p scores at the same display size. Inspect the weakest segment. Then try a recipe in GroovyVideoBench with your own master. Encode the same scene twice, change only the bitrate and check the same frames for lost detail."),
       help("What is the score on each card?","Each card shows the summary score for the 360p rendition. Open the clip to compare the two levels, inspect the frame scores, and see how the result changes when both encodes are shown at the same size."));
     return area
   }
@@ -290,10 +291,10 @@
 
 
   function renderLibrary() {
-    document.title = "TapeDeck · GroovyVideoBench HLS test tapes · Ensomnia Labs";
+    document.title = "TapeDeck · GroovyVideoBench HLS library by Ensomnia Labs";
     var hero = el("div", "hero");
-    append(hero, el("span","eyebrow","Ensomnia Labs  /  GroovyVideoBench"),el("h1", "", "TapeDeck"),
-      el("p", "", "Play a test tape over HLS. Inspect the frames matched by FrameAlign and the FFmpeg filter, or open the 360p and 180p encodes side by side on the bench."));
+    append(hero, el("span","eyebrow","GroovyVideoBench  /  HLS library"),el("h1", "", "TapeDeck"),
+      el("p", "", "Your video lab. From signal to screen. Play a test tape, compare 360p and 180p side by side and see which frames FrameAlign and FFmpeg matched."));
     append(hero,append(el("div","flow left archive-link"),
       jump("Open the tape shelf ↗","bench.html#shelf","action primary"),jump("My decks","bench.html"),jump("Ensomnia Labs","/lab/","back-link")));
     var grid = el("section", "grid");

@@ -10,6 +10,7 @@ The gallery turns uploaded recordings into HLS playlists and thumbnail timelines
 
 ## Unreleased · TapeDeck in GroovyVideoBench
 
+* The HLS library and link previews now identify GroovyVideoBench by Ensomnia Labs. The [Current example](README.md#try-an-experiment) shows why the viewing size matters when comparing scores.
 * The public HLS library is now called **TapeDeck**. Its home, watch and report views share the new name. The [link preview](docs/public-demo/README.md) uses the same three public posters.
 * Existing `hls-video-gallery` URLs, install commands, package names, storage paths and report fields remain compatible. The recordings and measurements are unchanged.
 

@@ -4,7 +4,7 @@ This Rust builder supplies the [public HLS catalog](https://ensomnia.net/hls-vid
 
 ## Reproduce the measurements
 
-Use the coordinated Beta 7 binaries on PATH. Check `framealign --version` for 0.3.0-beta.7 and `ffmpeg-phalign -version` for FFmpeg 9.0.1 with the same core. From this directory, choose fresh input and output directories.
+Use the coordinated Beta 8 binaries on PATH. Check `framealign --version` for 0.3.0-beta.8 and `ffmpeg-phalign -version` for FFmpeg 9.0.1 with the same core. From this directory, choose fresh input and output directories.
 
 ```sh
 python3 fixtures.py public-input

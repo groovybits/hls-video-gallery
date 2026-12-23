@@ -1,5 +1,8 @@
 # HLS Video Gallery
 
+**1.5.3 · [Suite Beta 8](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.8)** · [Rebuild the public tape catalog](tools/tape-archive/) · [Changelog](CHANGELOG.md)
+
+
 By Christi Kennedy
 
 [Full changelog](CHANGELOG.md) · [Reproduce the tests](CHANGELOG.md#reproduce-the-final-frame-regression) · [All commits](https://github.com/groovybits/hls-video-gallery/commits/main/)

@@ -8,7 +8,9 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 The gallery turns uploaded recordings into HLS playlists and thumbnail timelines. Its optional quality analyzer compares the selected source stream with an encoded rendition. The installed player preserves the requested time when a viewer selects one of the last pictures in a report or thumbnail strip.
 
-## December 23, 2026 · Test archive preview
+## 1.5.3 · December 23, 2026 · Test archive preview
+
+Part of [suite Beta 8](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.8). The preview exposes the independent CLI and FFmpeg measurements for three public tapes. Personal tape saves are local to the browser profile.
 
 [Rebuild the three public tapes](tools/tape-archive/) with Rust, FrameAlign and FFmpeg. Review each map, coverage and paired SSIM, download JSON and open the tape on GroovyVideoBench. The hosted previews use the existing public HLS streams. The authenticated library and historical releases are unchanged.
 

@@ -11,14 +11,14 @@ The gallery turns uploaded recordings into HLS playlists and thumbnail timelines
 ## 1.6.0 · [Suite Beta 15](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.15)
 
 * [Private tape storage](tools/tape-archive/STORAGE.md) adds offline archive and verified restore, MinIO over the S3 API and HLS interval planning. The [local MinIO check](tests/minio_roundtrip.py) verifies TLS, restored timestamps and duplicate write protection.
-* The HLS library and link previews identify the Media Workbench suite and its VideoBench player by Ensomnia Labs. The [Current example](README.md#try-an-experiment) shows why the viewing size matters when comparing scores.
+* The HLS library and link previews identify the Perception Lab suite and its VideoBench player by Ensomnia Labs. The [Current example](README.md#try-an-experiment) shows why the viewing size matters when comparing scores.
 * The public HLS library is now called **TapeDeck**. Its home, watch and report views share the new name. The [link preview](docs/public-demo/README.md) uses the same three public posters.
 * Existing `hls-video-gallery` URLs, install commands, package names, storage paths and report fields remain compatible. The recordings and measurements are unchanged.
 
 ## 1.5.4 · [Suite Beta 10](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.10)
 
 * The setup script and release metadata now identify Gallery 1.5.4. The [tape window](https://github.com/groovybits/videobench/tree/suite-v0.2.0-beta.10/tools/tape-window) and native build links point to the versions in the [suite manifest](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/suite.json). Existing HLS recordings, measurements and local save behavior are unchanged.
-* Use [Media Workbench experiments](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/EXPERIMENTS.md) for new encodes and repeatable comparisons from a local master.
+* Use [Perception Lab experiments](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/EXPERIMENTS.md) for new encodes and repeatable comparisons from a local master.
 
 ## December 23, 2026 · [Suite Beta 9](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.9)
 

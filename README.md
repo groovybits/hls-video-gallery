@@ -1,8 +1,8 @@
-# TapeDeck · Media Workbench
+# TapeDeck · Perception Lab
 
 **Release reference · 1.6.0 · [Suite Beta 15](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.15)** · [Rebuild the public tape catalog](tools/tape-archive/) · [Changelog](CHANGELOG.md)
 
-**[Media Workbench](https://ensomnia.net/lab/videobench/) · Your video lab. From signal to screen.**
+**[Perception Lab](https://ensomnia.net/lab/videobench/) · Your video lab. From signal to screen.**
 
 [Ensomnia Labs](https://ensomnia.net/lab/) · The lab that never sleeps.
 
@@ -10,7 +10,7 @@ By Christi Kennedy
 
 [Full changelog](CHANGELOG.md) · [Reproduce the tests](CHANGELOG.md#reproduce-the-final-frame-regression) · [All commits](https://github.com/groovybits/hls-video-gallery/commits/main/)
 
-TapeDeck is the HLS library in Media Workbench. [Browse the public tapes](https://ensomnia.net/hls-video-gallery/) to play an example and inspect its frame maps, or [install your own library](#install-the-gallery) for private recordings.
+TapeDeck is the HLS library in Perception Lab. [Browse the public tapes](https://ensomnia.net/hls-video-gallery/) to play an example and inspect its frame maps, or [install your own library](#install-the-gallery) for private recordings.
 
 The repository keeps its original `hls-video-gallery` name. Existing watch links, commands, service names, saved tapes and storage paths still work.
 
@@ -20,7 +20,7 @@ Beta 15 uses [archive version 1.6.0](https://github.com/groovybits/hls-video-gal
 
 For a fresh native comparison, use [framealign 0.3.0-beta.10](https://crates.io/crates/framealign/0.3.0-beta.10) and [ffmpeg-phalign 0.2.0-beta.10](https://crates.io/crates/ffmpeg-phalign/0.2.0-beta.10) with the [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/suite-v0.2.0-beta.15/BRIDGE.md). See the [suite manifest](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.15/suite.json) for the exact source revisions.
 
-To create your own variants from a local master, use [Media Workbench experiments](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.15/EXPERIMENTS.md) on Mac or from the command line. The public tape catalog keeps its existing recordings and measurements.
+To create your own variants from a local master, use [Perception Lab experiments](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.15/EXPERIMENTS.md) on Mac or from the command line. The public tape catalog keeps its existing recordings and measurements.
 
 [Archive a private recording](tools/tape-archive/STORAGE.md) locally, restore a verified tape folder or [run MinIO with Compose](tools/tape-archive/STORAGE.md#run-minio-locally-with-compose) for S3 storage.
 

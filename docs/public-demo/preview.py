@@ -6,13 +6,13 @@ from html import escape
 from pathlib import Path
 
 URL = "https://ensomnia.net/hls-video-gallery/"
-TITLE = "TapeDeck · Media Workbench HLS library by Ensomnia Labs"
+TITLE = "TapeDeck · Perception Lab HLS library by Ensomnia Labs"
 DESCRIPTION = (
     "Your video lab. From signal to screen. Stream three HLS test tapes, "
     "compare 360p and 180p at the same size and inspect FrameAlign and FFmpeg frame maps."
 )
 CARD = "tapedeck-v2.jpg"
-ALT = "TapeDeck, the Media Workbench HLS test tapes for VideoBench. A mountain sunrise, a blue waveform and an eclipse above a timeline."
+ALT = "TapeDeck in Perception Lab. HLS test tapes for VideoBench. A mountain sunrise, a blue waveform and an eclipse above a timeline."
 LAB = "https://ensomnia.net/lab/"
 
 

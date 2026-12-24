@@ -1,4 +1,4 @@
-# TapeDeck link previews for Perception Lab
+# TapeDeck link previews for Perception Studio
 
 The [public tape library](https://ensomnia.net/hls-video-gallery/) uses one static
 HTML document. Its watch and report links select their clips in JavaScript,

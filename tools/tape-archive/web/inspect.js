@@ -163,7 +163,7 @@
         piece("03   Review","Inspect","Compare the source and encode. Jump straight to the weakest segment and see what changed."),
         piece("04   Deliver","Share","Copy a watch link for a published sample. The full system also supports signed guest links and optional CDN delivery.")),
       help("What happens to files I open here?","Import opens a preview in your browser. Your file stays on this device. The three public test tapes and their reports were prepared offline. Hosting your own library requires a separate server."),
-      help("What experiment could I try?","On Current, compare the 180p and 360p scores at the same display size. Inspect the weakest segment. Then try a Perception Lab recipe with your own master. Encode the same scene twice, change only the bitrate and check the same frames for lost detail."),
+      help("What experiment could I try?","On Current, compare the 180p and 360p scores at the same display size. Inspect the weakest segment. Then try a Perception Studio recipe with your own master. Encode the same scene twice, change only the bitrate and check the same frames for lost detail."),
       help("What is the score on each card?","Each card shows the summary score for the 360p rendition. Open the clip to compare the two levels, inspect the frame scores, and see how the result changes when both encodes are shown at the same size."));
     return area
   }
@@ -291,9 +291,9 @@
 
 
   function renderLibrary() {
-    document.title = "TapeDeck · Perception Lab HLS library by Ensomnia Labs";
+    document.title = "TapeDeck · Perception Studio HLS library by Ensomnia Labs";
     var hero = el("div", "hero");
-    append(hero, el("span","eyebrow","Perception Lab  /  HLS library"),el("h1", "", "TapeDeck"),
+    append(hero, el("span","eyebrow","Perception Studio  /  HLS library"),el("h1", "", "TapeDeck"),
       el("p", "", "Light, sound, context. Open a test tape in VideoBench, compare 360p and 180p side by side and see which frames FrameAlign and FFmpeg matched."));
     append(hero,append(el("div","flow left archive-link"),
       jump("Open the tape shelf ↗","bench.html#shelf","action primary"),jump("My decks","bench.html"),jump("Ensomnia Labs","/lab/","back-link")));
@@ -459,7 +459,7 @@
 
   function renderDetail(item) {
     var displayTitle = item.title;
-    document.title = displayTitle + " · TapeDeck · Perception Lab";
+    document.title = displayTitle + " · TapeDeck · Perception Studio";
     const isWatch=new URLSearchParams(location.search).has("watch");
     if(isWatch){
       append(app,append(el("div","detail-navigation"),jump("← TapeDeck","./","back-link"),jump("View quality report",routeHref(item.id),"back-link")),el("h1","clip-title",displayTitle));

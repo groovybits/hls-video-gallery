@@ -27,6 +27,10 @@ class MemoryBucket:
 
     def get_object(self, *, Bucket, Key):
         assert Bucket == 'lab'
+        if Key not in self.items:
+            missing = KeyError(Key)
+            missing.response = {'Error': {'Code': 'NoSuchKey'}, 'ResponseMetadata': {'HTTPStatusCode': 404}}
+            raise missing
         return {'Body': io.BytesIO(self.items[Key])}
 
 
@@ -135,6 +139,70 @@ class StorageTests(unittest.TestCase):
             storage.save(self.tape, self.store)
         self.assertNotIn('tape/inventory.json', self.client.items)
         self.assertEqual(self.client.items['tape/member-0002'], b'old')
+
+    def interrupt(self, before='member-0002'):
+        class Interrupted(storage.Bucket):
+            def put(self, key, stream):
+                if key == before:
+                    raise ConnectionError
+                super().put(key, stream)
+        with self.assertRaises(ConnectionError):
+            storage.save(self.tape, Interrupted(self.client, 'lab', 'tape'), resumable=True)
+        self.assertNotIn('tape/inventory.json', self.client.items)
+
+    def test_retry_interrupted_upload_and_lost_completion_ack(self):
+        self.interrupt()
+        receipt = storage.save(self.tape, self.store, resumable=True)
+        self.assertEqual((receipt['reused'], receipt['uploaded']), (2, 3))
+        self.assertEqual(list(self.client.items)[-1], 'tape/inventory.json')
+        pin = receipt['inventory_sha256']
+        self.assertEqual(self.client.items['tape/'+storage.PLAN], pin.encode())
+        storage.restore(self.store, self.out, pin)
+        self.assertEqual((self.out/'media.m3u8').read_bytes(), self.playlist.read_bytes())
+        # Retry after the marker was committed but its reply never arrived.
+        receipt = storage.save(self.tape, self.store, resumable=True)
+        self.assertEqual((receipt['reused'], receipt['uploaded']), (5, 0))
+        self.assertEqual(receipt['inventory_sha256'], pin)
+        del self.client.items['tape/member-0001']
+        with self.assertRaises(storage.TapeError):
+            storage.save(self.tape, self.store, resumable=True)
+        self.assertNotIn('tape/member-0001', self.client.items)
+
+    def test_retry_refuses_changed_unsent_source_and_damaged_remote_member(self):
+        self.interrupt()
+        original = self.playlist.read_bytes()
+        prior = self.client.items.copy()
+        self.playlist.write_bytes(original.replace(b'c.ts', b'd.ts'))
+        with self.assertRaises(storage.TapeError):
+            storage.save(self.tape, self.store, resumable=True)
+        self.assertEqual(self.client.items, prior)
+        self.playlist.write_bytes(original)
+        self.client.items['tape/member-0000'] = b'x'*188
+        with self.assertRaises(storage.TapeError):
+            storage.save(self.tape, self.store, resumable=True)
+        self.assertEqual(self.client.items, {**prior, 'tape/member-0000': b'x'*188})
+
+    def test_retry_after_last_member(self):
+        self.interrupt('inventory.json')
+        receipt = storage.save(self.tape, self.store, resumable=True)
+        self.assertEqual((receipt['reused'], receipt['uploaded']), (5, 0))
+        self.assertEqual(storage.restore(self.store, self.out, receipt['inventory_sha256'])['files'], 5)
+
+    def test_retry_requires_explicit_missing_key_and_own_plan(self):
+        def denied(*, Bucket, Key):
+            error = PermissionError()
+            error.response = {'Error': {'Code': 'AccessDenied'}, 'ResponseMetadata': {'HTTPStatusCode': 403}}
+            raise error
+        with self.assertRaises(storage.TapeError):
+            storage.save(self.tape, self.local, resumable=True)
+        self.assertFalse(self.local.root.exists())
+        self.client.items['tape/member-0000'] = b'unrelated'
+        with self.assertRaises(storage.TapeError):
+            storage.save(self.tape, self.store, resumable=True)
+        self.client.get_object = denied
+        with self.assertRaisesRegex(storage.TapeError, 'Cannot verify saved files'):
+            storage.save(self.tape, self.store, resumable=True)
+        self.assertEqual(self.client.items, {'tape/member-0000': b'unrelated'})
 
 
 if __name__ == '__main__':

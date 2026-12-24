@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Save a private tape or restore a verified copy. Only explicit s3:// targets use Boto3."""
 import argparse
-from contextlib import closing
+from contextlib import closing, nullcontext
 import hashlib
 import io
 import json
@@ -19,6 +19,7 @@ MAX_FILES = 4096
 MAX_FILE = 4 * 1024**3
 MAX_TOTAL = 16 * 1024**3
 INVENTORY = 'inventory.json'
+PLAN = 'planned-inventory.sha256'
 SCHEMA = 'tapedeck.storage/1'
 
 
@@ -109,6 +110,20 @@ class Bucket:
     def get(self, key):
         return self.client.get_object(Bucket=self.bucket, Key=self.prefix + '/' + key)['Body']
 
+    def existing(self, key):
+        """Treat only an explicit S3 missing key as absent. Fail closed on access errors."""
+        try:
+            return closing(self.get(key))
+        except Exception as exc:
+            response = getattr(exc, 'response', {})
+            status = response.get('ResponseMetadata', {}).get('HTTPStatusCode')
+            if response.get('Error', {}).get('Code') == 'NoSuchKey' and status == 404:
+                return nullcontext()
+            if status == 403:
+                raise TapeError('Cannot verify saved files. Check read access and missing-key permissions '
+                                'or use an ordinary save under a new tape name.') from None
+            raise
+
 
 def store(location, endpoint=None, s3=False):
     if not location.startswith('s3://'):
@@ -141,30 +156,79 @@ def transfer(source, output, expected):
         data = source.read(min(left, BLOCK))
         require(data and len(data) <= left, 'Truncated tape member.')
         digest.update(data)
-        output.write(data)
+        if output is not None:
+            output.write(data)
         left -= len(data)
     require(not source.read(1), 'Oversize tape member.')
     return digest.hexdigest()
 
 
-def save(source, storage):
-    members = sources(Path(source))
-    records = []
-    storage.begin()
-    for i, (rel, path, before) in enumerate(members):
-        # Keep only one private snapshot at a time. A retry reads the same
-        # bytes that were hashed, even when the original is replaced.
-        with regular(path) as f, tempfile.TemporaryFile() as snapshot:
-            require(os.path.samestat(before, os.fstat(f.fileno())), 'Source changed during save.')
-            digest = transfer(f, snapshot, before.st_size)
-            require(os.fstat(f.fileno()).st_ctime_ns == before.st_ctime_ns, 'Source changed during save.')
-            snapshot.seek(0)
-            storage.put(f'member-{i:04}', snapshot)
-            records.append(dict(path=rel, bytes=before.st_size, sha256=digest))
+def describe(member, snapshot=None):
+    rel, path, before = member
+    with regular(path) as f:
+        require(os.path.samestat(before, os.fstat(f.fileno())), 'Source changed during save.')
+        digest = transfer(f, snapshot, before.st_size)
+        require(os.fstat(f.fileno()).st_ctime_ns == before.st_ctime_ns, 'Source changed during save.')
+    return dict(path=rel, bytes=before.st_size, sha256=digest)
+
+
+def inventory(records):
     raw = json.dumps(dict(schema=SCHEMA, members=records), separators=(',', ':'), ensure_ascii=False).encode()
     require(len(raw) <= 8 * BLOCK, 'Inventory exceeds 8 MiB.')
-    storage.put(INVENTORY, io.BytesIO(raw))
-    return dict(files=len(records), inventory_sha256=hashlib.sha256(raw).hexdigest())
+    return raw
+
+
+def resume_plan(storage, records):
+    """Bind a new prefix to the full source before uploading any members."""
+    raw = inventory(records)
+    pin = hashlib.sha256(raw).hexdigest().encode()
+    with storage.existing(INVENTORY) as saved:
+        if saved is not None:
+            require(saved.read(len(raw)+1) == raw, 'This tape is already saved with different contents.')
+            return True
+    with storage.existing(PLAN) as plan:
+        if plan is None:
+            with storage.existing('member-0000') as first:
+                require(first is None, 'This upload has no recovery plan. Choose a new tape name.')
+            storage.put(PLAN, io.BytesIO(pin))
+        else:
+            require(plan.read(len(pin)+1) == pin, 'The original tape changed. Retry with the same files or a new name.')
+    return False
+
+
+def save(source, storage, resumable=False):
+    require(not resumable or isinstance(storage, Bucket), 'Resumable saves require MinIO or S3.')
+    members = sources(Path(source))
+    storage.begin()
+    records = [describe(member) for member in members] if resumable else []
+    complete = resumable and resume_plan(storage, records)
+    reused = 0
+    for i, member in enumerate(members):
+        key = f'member-{i:04}'
+        if resumable:
+            with storage.existing(key) as saved:
+                if saved is not None:
+                    require(transfer(saved, None, records[i]['bytes']) == records[i]['sha256'],
+                            'An archived file differs. Use a new tape name.')
+                    reused += 1
+                    continue
+                require(not complete, 'A completed tape is missing a file. Use a new tape name.')
+        # Hash and upload the same private snapshot, one member at a time.
+        with tempfile.TemporaryFile() as snapshot:
+            record = describe(member, snapshot)
+            if resumable:
+                require(record == records[i], 'Source changed during save.')
+            else:
+                records.append(record)
+            snapshot.seek(0)
+            storage.put(key, snapshot)
+    raw = inventory(records)
+    if not complete:
+        storage.put(INVENTORY, io.BytesIO(raw))
+    receipt = dict(files=len(records), inventory_sha256=hashlib.sha256(raw).hexdigest())
+    if resumable:
+        receipt.update(reused=reused, uploaded=len(records) - reused)
+    return receipt
 
 
 def restore(storage, destination, pin=None):
@@ -253,6 +317,8 @@ def main():
         cmd.add_argument('--endpoint', help='Optional HTTPS origin for an S3-compatible provider')
         if action == 'restore':
             cmd.add_argument('--inventory-sha256')
+        else:
+            cmd.add_argument('--resumable', action='store_true', help='Verify and reuse matching MinIO/S3 files on retry')
     cmd = commands.add_parser('cue')
     cmd.add_argument('playlist')
     cmd.add_argument('start_ms', type=int)
@@ -260,7 +326,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.action == 'save':
-            result = save(args.source, store(args.destination, args.endpoint, args.s3))
+            result = save(args.source, store(args.destination, args.endpoint, args.s3), args.resumable)
         elif args.action == 'restore':
             result = restore(store(args.source, args.endpoint, args.s3), args.destination, args.inventory_sha256)
         else:

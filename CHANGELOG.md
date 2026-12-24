@@ -8,6 +8,10 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 The gallery turns uploaded recordings into HLS playlists and thumbnail timelines. Its optional quality analyzer compares the selected source stream with an encoded rendition. The installed player preserves the requested time when a viewer selects one of the last pictures in a report or thumbnail strip.
 
+## Perception Studio 0.3 · In development
+
+* [Resume a private MinIO or S3 save](tools/tape-archive/STORAGE.md#resume-an-interrupted-minio-or-s3-save). Use `--resumable` from the first upload. Repeating the command checks the complete source and saved files, uploads missing files and returns a verified inventory receipt. [Retry tests](tests/test_tape_storage.py) cover interruption, changed inputs, denied access and a lost receipt.
+
 ## [Perception Studio 0.2.0](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0)
 
 * The TapeDeck library, share cards and VideoBench player use one visual identity. Select a tape and compare the same frame at two sizes, or follow the timing and coverage in the report. The archive remains at 1.6.0.

@@ -51,7 +51,20 @@ python3 -IB tools/tape-archive/storage.py restore s3://my-bucket/test-01 review-
 
 Use an HTTPS origin without user information, paths or queries. Custom endpoints use path-style addressing. The provider must honor conditional creation with `If-None-Match: *`. The tool uses only object PUT and GET. It never lists the bucket, deletes objects, sets public permissions or provisions infrastructure. Omitting `--endpoint` selects Amazon S3. Only do that after selecting the intended AWS profile and region.
 
-Each archive has numbered objects followed by `inventory.json`, the completion marker. An interrupted save may leave uncommitted objects. Choose a fresh prefix when retrying. Restore reads only the inventory and its numbered objects, verifies every length and SHA-256, then publishes a private local folder. Providing the optional digest pins the inventory itself. Without it you must trust the inventory provider. Treat restored attachments and playlist references as untrusted until reviewed.
+Each archive has numbered objects followed by `inventory.json`, the completion marker. An interrupted ordinary save may leave uncommitted objects. Choose a fresh prefix when retrying an ordinary save. Restore reads only the inventory and its numbered objects, verifies every length and SHA-256, then publishes a private local folder. Providing the optional digest pins the inventory itself. Without it you must trust the inventory provider. Treat restored attachments and playlist references as untrusted until reviewed.
+
+## Resume an interrupted MinIO or S3 save
+
+Use **`--resumable` on the first save** of a finished tape. Repeat that exact command with the same source and tape name after an interruption. Choose one of the following examples, using the Compose or private endpoint setup above.
+
+```sh
+docker compose -f compose.minio.yaml run --rm tapes save /input/my-tape take-02 --resumable
+python3 -IB tools/tape-archive/storage.py save my-tape s3://my-bucket/test-02 --s3 --endpoint "$ORIGIN" --resumable
+```
+
+TapeDeck reads the folder once to calculate a SHA-256 digest of the planned inventory, including every relative name, size and file digest. It stores this digest in `planned-inventory.sha256` before sending the first file. On retry it checks the source against the plan and reads back each existing file to verify it. Only missing files are uploaded. An interruption within a file restarts that file. For a tape with several segments, completed segments can be reused. The receipt shows the number of files `reused` and `uploaded`. Keep `inventory_sha256` for the usual restore command.
+
+If the final response was lost, repeating the command verifies the completed tape and returns its receipt with zero uploads. Different source contents, a damaged object or unreadable storage stop recovery. Choose a new tape name if the source has changed. This mode costs an extra source read and can incur download charges. Remote storage must distinguish a missing object (`404 NoSuchKey`) from denied access. If your provider returns `403` for absent keys, use an ordinary save into a fresh prefix. TapeDeck never requests a bucket listing. The local folder backend supports ordinary saves only.
 
 ## Find where to start decoding
 
@@ -69,7 +82,7 @@ Use a local, unencrypted TS playlist with whole segments, relative paths and up 
 python3 -IB tests/test_tape_storage.py -v
 ```
 
-FFmpeg and FFprobe generate a one-second recording and check all 25 packet timestamps, durations and flags after restore. A memory-only S3 test double checks the API calls, inventory ordering, interrupted writes and corruption handling.
+FFmpeg and FFprobe generate a one-second recording and check all 25 packet timestamps, durations and flags after restore. A memory-only S3 test double checks the API calls, inventory ordering, interrupted writes, verified retries, lost receipts and corruption handling.
 
 ### Check against a disposable MinIO server
 
@@ -78,6 +91,8 @@ With Boto3 in your Python environment, OpenSSL 3, FFmpeg, FFprobe and a trusted 
 ```sh
 python3 -IB tests/minio_roundtrip.py /path/to/minio
 ```
+
+Add `--retry-only` to check the interrupted transfer and verified restore with four synthetic files without FFmpeg or FFprobe.
 
 The check starts a new server on an ephemeral loopback port with private temporary storage, fresh credentials and a one-day test certificate. It verifies TLS using that certificate, ignores existing SDK profiles, stops the server and removes its test data. No existing service or cloud bucket is needed.
 

@@ -134,6 +134,7 @@ def main():
     save = actions.add_parser('save', help='Save a completed recording or folder under a new tape name')
     save.add_argument('source', type=Path)
     save.add_argument('tape')
+    save.add_argument('--resumable', action='store_true', help='Verify and reuse matching files on retry')
     restore = actions.add_parser('restore', help='Verify the tape before publishing a new local folder')
     restore.add_argument('tape')
     restore.add_argument('destination', type=Path)
@@ -158,7 +159,7 @@ def main():
             with server(Path(executable).resolve(strict=True), Path(tmp).resolve(), data) as endpoint:
                 target = backend(endpoint, args.tape, create)
                 if create:
-                    result = storage.save(path, target)
+                    result = storage.save(path, target, args.resumable)
                 else:
                     result = storage.restore(target, path, args.inventory_sha256)
                 print(json.dumps(result))

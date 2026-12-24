@@ -15,6 +15,36 @@ spec.loader.exec_module(local)
 storage = local.storage
 
 
+def verify_retry(endpoint, tmp):
+    backend = local.backend(endpoint, 'retry', create=True)
+    source = tmp/'retry-source'
+    source.mkdir()
+    for i in range(4):
+        (source/f'{i}.ts').write_bytes(b'\x47'+bytes([i])*187)
+
+    class Interrupted(storage.Bucket):
+        def put(self, key, stream):
+            if key == 'member-0002':
+                raise ConnectionError
+            super().put(key, stream)
+
+    try:
+        storage.save(source, Interrupted(backend.client, backend.bucket, backend.prefix), resumable=True)
+        raise AssertionError('Expected interrupted upload')
+    except ConnectionError:
+        pass
+    with backend.existing(storage.INVENTORY) as inventory:
+        assert inventory is None
+    receipt = storage.save(source, local.backend(endpoint, 'retry', create=False), resumable=True)
+    assert receipt['reused'] == receipt['uploaded'] == 2
+    out = tmp/'retry-restored'
+    storage.restore(backend, out, receipt['inventory_sha256'])
+    assert all(item.read_bytes() == (out/item.name).read_bytes() for item in source.iterdir())
+    again = storage.save(source, backend, resumable=True)
+    assert again['uploaded'] == 0 and again['inventory_sha256'] == receipt['inventory_sha256']
+    print('PASS MinIO HTTPS interrupted save, two files reused, two uploaded, verified restore and receipt replay')
+
+
 def verify(endpoint, tmp):
     import boto3
     from botocore.exceptions import ClientError
@@ -51,8 +81,8 @@ def verify(endpoint, tmp):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
-        raise SystemExit('Pass the path to a trusted local MinIO binary.')
+    if len(sys.argv) != 2 and sys.argv[2:] != ['--retry-only']:
+        raise SystemExit('Pass the path to a trusted local MinIO binary and optionally --retry-only.')
     with tempfile.TemporaryDirectory() as folder:
         try:
             root = Path(folder).resolve()
@@ -60,7 +90,9 @@ if __name__ == '__main__':
             volume.mkdir()
             with local.volume(volume, create=True) as data:
                 with local.server(Path(sys.argv[1]).resolve(strict=True), root, data) as endpoint:
-                    verify(endpoint, root)
+                    verify_retry(endpoint, root)
+                    if len(sys.argv) == 2:
+                        verify(endpoint, root)
         except Exception as exc:
             # Suppress arbitrary SDK details and service logs.
             status = getattr(exc, 'response', {}).get('ResponseMetadata', {}).get('HTTPStatusCode')

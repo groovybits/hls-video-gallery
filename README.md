@@ -22,7 +22,7 @@ For a fresh native comparison, use [framealign 0.3.0-beta.10](https://crates.io/
 
 To create your own variants from a local master, use [GroovyVideoBench experiments](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.15/EXPERIMENTS.md) on Mac or from the command line. The public tape catalog keeps its existing recordings and measurements.
 
-[Archive a private recording](tools/tape-archive/STORAGE.md) locally, restore a verified tape folder or opt into S3-compatible storage from the command line.
+[Archive a private recording](tools/tape-archive/STORAGE.md) locally, restore a verified tape folder or [run MinIO with Compose](tools/tape-archive/STORAGE.md#run-minio-locally-with-compose) for S3 storage.
 
 ## Try an experiment
 

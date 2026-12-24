@@ -1,0 +1,26 @@
+# Local MinIO storage for TapeDeck. No host MinIO server or credentials needed.
+services:
+  tapes:
+    image: localhost/tapedeck:local
+    build: ./tools/tape-archive
+    network_mode: none
+    user: "${GVB_UID:-65532}:${GVB_GID:-65532}"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    restart: "no"
+    volumes:
+      - tapedeck-minio-v1:/store
+      - type: bind
+        source: ${GVB_INPUT:-./recordings}
+        target: /input
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${GVB_OUTPUT:-./restored}
+        target: /output
+        bind:
+          create_host_path: false
+volumes:
+  tapedeck-minio-v1:

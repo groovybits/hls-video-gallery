@@ -10,7 +10,7 @@ The gallery turns uploaded recordings into HLS playlists and thumbnail timelines
 
 ## 1.6.0 · [Suite Beta 15](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.15)
 
-* [Private tape storage](tools/tape-archive/STORAGE.md) adds offline archive and verified restore, explicit S3 targets and HLS interval planning. A simulated S3 round trip with Boto3 and Moto preserved all 25 generated packet timestamps and rejected an overwrite. No live bucket was involved.
+* [Private tape storage](tools/tape-archive/STORAGE.md) adds offline archive and verified restore, MinIO over the S3 API and HLS interval planning. The [local MinIO check](tests/minio_roundtrip.py) verifies TLS, restored timestamps and duplicate write protection.
 * The HLS library and link previews now identify GroovyVideoBench by Ensomnia Labs. The [Current example](README.md#try-an-experiment) shows why the viewing size matters when comparing scores.
 * The public HLS library is now called **TapeDeck**. Its home, watch and report views share the new name. The [link preview](docs/public-demo/README.md) uses the same three public posters.
 * Existing `hls-video-gallery` URLs, install commands, package names, storage paths and report fields remain compatible. The recordings and measurements are unchanged.

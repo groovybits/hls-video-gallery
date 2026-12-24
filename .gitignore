@@ -33,3 +33,7 @@ __pycache__/
 /tools/quality-analyzer/hls-quality-analyzer
 /tools/quality-analyzer/hls-quality-report-renderer
 /tools/quality-analyzer/build/
+
+# Private input and restored recordings
+/recordings/
+/restored/

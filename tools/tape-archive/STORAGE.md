@@ -2,6 +2,26 @@
 
 The [archive tool](storage.py) copies a finished recording or a folder into a new archive. It works offline by default on macOS and Linux with Python 3.10 or newer. The web player, browser storage and public HLS catalog are unchanged.
 
+## Run MinIO locally with Compose
+
+Start in the repository root. Use dedicated input and output folders. Put a **copy** of a completed recording in `recordings`. You need Docker Compose or Podman with a Compose provider. The first build needs internet access. No cloud account, server address or keys are needed.
+
+```sh
+mkdir -p recordings restored
+export GVB_UID=$(id -u) GVB_GID=$(id -g)
+docker compose -f compose.minio.yaml build
+docker compose -f compose.minio.yaml run --rm tapes save /input/example.ts take-01
+docker compose -f compose.minio.yaml run --rm tapes restore take-01 /output/review-01
+```
+
+Open `restored/review-01/example.ts` in GroovyVideoBench. Keep the inventory digest from Save separately and add `--inventory-sha256 "$PIN"` on restore to check that specific inventory. Use a fresh tape name each time. The tool refuses duplicate writes.
+
+The storage job starts MinIO on private loopback over HTTPS, performs one operation, then stops. Its named volume `tapedeck-minio-v1` persists between jobs. Keep the same Compose project and user. Never point it at an existing MinIO data tree. Keep backups of the originals. Removing the volume removes the archive. No network or host port is exposed. The input mount is read-only. Set `GVB_INPUT` and `GVB_OUTPUT` to change the two working folders.
+
+For Podman on Linux with SELinux, apply private container labels only to the two dedicated working folders. For example, after building the storage image, use `podman run --rm --network none --userns=keep-id --cap-drop ALL -v tapedeck-minio-v1:/store -v "$PWD/recordings:/input:ro,Z" -v "$PWD/restored:/output:Z" localhost/tapedeck:local save /input/example.ts take-01`. Use the same mounts and volume name to restore. Do not relabel a home directory or shared archive.
+
+The [storage container](Dockerfile) uses pinned Linux AMD64 and ARM64 Homebrew builds of [MinIO](https://github.com/minio/minio/tree/9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a). The build recipe, license and notice are in `/usr/share/doc/minio`. Use this local server only for offline operations.
+
 ## Save a sample and restore it
 
 From the repository root, choose a completed capture. Save the inventory SHA-256 from the printed receipt separately. Substitute your digest for `$PIN` in these examples.
@@ -15,16 +35,21 @@ Open `review-01/Live sample.ts` on either GroovyVideoBench deck. A complete Mac 
 
 The local archive and restore folders must be new. Use up to 4,096 files, 4 GiB per member and 16 GiB total. Saving uses temporary space for one additional copy of the largest member. Use a finished, stable folder. Changes to a recording while it is copied can invalidate a save.
 
-## Optional S3 or compatible storage
+## MinIO for shared tape storage
 
-Only choose a bucket and endpoint you control. A remote save sends the **entire** selected recording or folder, including filenames and private metadata. Keep the bucket private. Install a current Boto3 release with conditional `PutObject` support in your Python environment. Use the SDK’s standard credential and region configuration. Keep secrets out of commands, receipts and the archive itself.
+Keep files local or connect TapeDeck to your own MinIO server through its S3 API. Create a private bucket and a dedicated account with object read and write permissions for the selected prefix. Use a current Boto3 release with conditional `PutObject` support. Configure the account in a named SDK profile and select it with `AWS_PROFILE`. Set `AWS_CA_BUNDLE` to the trusted CA certificate file if your MinIO server uses a private certificate authority. Keep keys and credentials out of commands and tape folders.
+
+Use the MinIO **API** origin, usually port 9000. Replace the example origin, bucket and prefix with your own. A remote save sends the **entire** selected recording or folder, including filenames and private metadata. Keep the inventory digest from that save for the restore.
 
 ```sh
-python3 -IB tools/tape-archive/storage.py save my-tape s3://my-bucket/test-01 --s3
-python3 -IB tools/tape-archive/storage.py restore s3://my-bucket/test-01 review-02 --s3 --inventory-sha256 "$PIN"
+export AWS_PROFILE=tapedeck-minio
+export AWS_DEFAULT_REGION=us-east-1
+ORIGIN=https://minio.example.org:9000
+python3 -IB tools/tape-archive/storage.py save my-tape s3://my-bucket/test-01 --s3 --endpoint "$ORIGIN"
+python3 -IB tools/tape-archive/storage.py restore s3://my-bucket/test-01 review-02 --s3 --endpoint "$ORIGIN" --inventory-sha256 "$PIN"
 ```
 
-For a compatible provider, append `--endpoint https://storage.example.org` to both commands. Use an HTTPS origin without user information, paths or queries. Custom endpoints use path-style addressing. The provider must honor conditional creation with `If-None-Match: *`. The tool uses only object PUT and GET. It never lists the bucket, deletes objects, sets public permissions or provisions infrastructure. No bucket was contacted during the generated tests.
+Use an HTTPS origin without user information, paths or queries. Custom endpoints use path-style addressing. The provider must honor conditional creation with `If-None-Match: *`. The tool uses only object PUT and GET. It never lists the bucket, deletes objects, sets public permissions or provisions infrastructure. Omitting `--endpoint` selects Amazon S3. Only do that after selecting the intended AWS profile and region.
 
 Each archive has numbered objects followed by `inventory.json`, the completion marker. An interrupted save may leave uncommitted objects. Choose a fresh prefix when retrying. Restore reads only the inventory and its numbered objects, verifies every length and SHA-256, then publishes a private local folder. Providing the optional digest pins the inventory itself. Without it you must trust the inventory provider. Treat restored attachments and playlist references as untrusted until reviewed.
 
@@ -44,4 +69,16 @@ Use a local, unencrypted TS playlist with whole segments, relative paths and up 
 python3 -IB tests/test_tape_storage.py -v
 ```
 
-FFmpeg and FFprobe generate a one-second recording and check all 25 packet timestamps, durations and flags after restore. A memory-only S3 test double checks the API calls, inventory ordering, interrupted writes and corruption handling. This does not verify credentials, service behavior or a particular storage deployment.
+FFmpeg and FFprobe generate a one-second recording and check all 25 packet timestamps, durations and flags after restore. A memory-only S3 test double checks the API calls, inventory ordering, interrupted writes and corruption handling.
+
+### Check against a disposable MinIO server
+
+With Boto3 in your Python environment, OpenSSL 3, FFmpeg, FFprobe and a trusted local MinIO server binary, run the [integration check](../../tests/minio_roundtrip.py) from the repository root.
+
+```sh
+python3 -IB tests/minio_roundtrip.py /path/to/minio
+```
+
+The check starts a new server on an ephemeral loopback port with private temporary storage, fresh credentials and a one-day test certificate. It verifies TLS using that certificate, ignores existing SDK profiles, stops the server and removes its test data. No existing service or cloud bucket is needed.
+
+MinIO `RELEASE.2025-10-15T17-29-55Z` with Boto3 1.45.8 restored the generated TS, playlist and event file byte for byte. All 25 packet time records and flags matched. The server rejected a duplicate write with HTTP 412.

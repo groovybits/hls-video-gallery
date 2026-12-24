@@ -294,7 +294,7 @@
     document.title = "TapeDeck · Perception Lab HLS library by Ensomnia Labs";
     var hero = el("div", "hero");
     append(hero, el("span","eyebrow","Perception Lab  /  HLS library"),el("h1", "", "TapeDeck"),
-      el("p", "", "Your video lab. From signal to screen. Open a test tape in VideoBench, compare 360p and 180p side by side and see which frames FrameAlign and FFmpeg matched."));
+      el("p", "", "Light, sound, context. Open a test tape in VideoBench, compare 360p and 180p side by side and see which frames FrameAlign and FFmpeg matched."));
     append(hero,append(el("div","flow left archive-link"),
       jump("Open the tape shelf ↗","bench.html#shelf","action primary"),jump("My decks","bench.html"),jump("Ensomnia Labs","/lab/","back-link")));
     var grid = el("section", "grid");

@@ -8,6 +8,10 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 The gallery turns uploaded recordings into HLS playlists and thumbnail timelines. Its optional quality analyzer compares the selected source stream with an encoded rendition. The installed player preserves the requested time when a viewer selects one of the last pictures in a report or thumbnail strip.
 
+## [Perception Lab 0.2.0](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0)
+
+* The TapeDeck library, share cards and VideoBench player use one visual identity. Select a tape and compare the same frame at two sizes, or follow the timing and coverage in the report. The archive remains at 1.6.0.
+
 ## 1.6.0 · [Suite Beta 15](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.15)
 
 * [Private tape storage](tools/tape-archive/STORAGE.md) adds offline archive and verified restore, MinIO over the S3 API and HLS interval planning. The [local MinIO check](tests/minio_roundtrip.py) verifies TLS, restored timestamps and duplicate write protection.

@@ -8,7 +8,7 @@ from pathlib import Path
 URL = "https://ensomnia.net/hls-video-gallery/"
 TITLE = "TapeDeck · Perception Lab HLS library by Ensomnia Labs"
 DESCRIPTION = (
-    "Your video lab. From signal to screen. Stream three HLS test tapes, "
+    "Light, sound, context. Stream three HLS test tapes, "
     "compare 360p and 180p at the same size and inspect FrameAlign and FFmpeg frame maps."
 )
 CARD = "tapedeck-v2.jpg"

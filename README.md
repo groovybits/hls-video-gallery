@@ -1,8 +1,8 @@
 # TapeDeck · Perception Lab
 
-**Release reference · 1.6.0 · [Suite Beta 15](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.15)** · [Rebuild the public tape catalog](tools/tape-archive/) · [Changelog](CHANGELOG.md)
+**Release reference · 1.6.0 · [Perception Lab 0.2.0](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0)** · [Rebuild the public tape catalog](tools/tape-archive/) · [Changelog](CHANGELOG.md)
 
-**[Perception Lab](https://ensomnia.net/lab/videobench/) · Your video lab. From signal to screen.**
+**[Perception Lab](https://ensomnia.net/lab/videobench/) · Light, sound, context.**
 
 [Ensomnia Labs](https://ensomnia.net/lab/) · The lab that never sleeps.
 
@@ -16,11 +16,11 @@ The repository keeps its original `hls-video-gallery` name. Existing watch links
 
 [Open the tape shelf](https://ensomnia.net/hls-video-gallery/bench.html#shelf) in the VideoBench player to play both HLS renditions, save a local comparison or open another window. The [Rust archive builder](tools/tape-archive/) provides the streaming test catalog and separate FrameAlign CLI and FFmpeg reports.
 
-Beta 15 uses [archive version 1.6.0](https://github.com/groovybits/hls-video-gallery/tree/suite-v0.2.0-beta.15) and the [shared player](https://github.com/groovybits/videobench/tree/suite-v0.2.0-beta.15/tools/tape-window). In **My tapes**, open a saved comparison or choose **Report** to download its measurements and capture warnings. Local tape saves copy both active videos into browser storage. Clearing site data can erase them.
+Perception Lab 0.2.0 uses [archive version 1.6.0](https://github.com/groovybits/hls-video-gallery/tree/suite-v0.2.0) and the [shared player](https://github.com/groovybits/videobench/tree/suite-v0.2.0/tools/tape-window). In **My tapes**, open a saved comparison or choose **Report** to download its measurements and capture warnings. Local tape saves copy both active videos into browser storage. Clearing site data can erase them.
 
-For a fresh native comparison, use [framealign 0.3.0-beta.10](https://crates.io/crates/framealign/0.3.0-beta.10) and [ffmpeg-phalign 0.2.0-beta.10](https://crates.io/crates/ffmpeg-phalign/0.2.0-beta.10) with the [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/suite-v0.2.0-beta.15/BRIDGE.md). See the [suite manifest](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.15/suite.json) for the exact source revisions.
+For a fresh native comparison, use [framealign 0.3.0-beta.10](https://crates.io/crates/framealign/0.3.0-beta.10) and [ffmpeg-phalign 0.2.0-beta.10](https://crates.io/crates/ffmpeg-phalign/0.2.0-beta.10) with the [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/suite-v0.2.0/BRIDGE.md). See the [suite manifest](https://github.com/groovybits/videobench/blob/suite-v0.2.0/suite.json) for the exact source revisions.
 
-To create your own variants from a local master, use [Perception Lab experiments](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.15/EXPERIMENTS.md) on Mac or from the command line. The public tape catalog keeps its existing recordings and measurements.
+To create your own variants from a local master, use [Perception Lab experiments](https://github.com/groovybits/videobench/blob/suite-v0.2.0/EXPERIMENTS.md) on Mac or from the command line. The public tape catalog keeps its existing recordings and measurements.
 
 [Archive a private recording](tools/tape-archive/STORAGE.md) locally, restore a verified tape folder or [run MinIO with Compose](tools/tape-archive/STORAGE.md#run-minio-locally-with-compose) for S3 storage.
 

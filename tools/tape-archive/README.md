@@ -2,6 +2,8 @@
 
 This Rust builder supplies the [public HLS catalog](https://ensomnia.net/hls-video-gallery/) and the paired MP4 files used by the [GroovyVideoBench tape window](https://ensomnia.net/hls-video-gallery/bench.html#shelf). It runs offline after fixture preparation. The existing authenticated PHP library remains separate. This preview has no upload service.
 
+For a finished local recording or Mac tape folder, use [private archive and restore](STORAGE.md). S3 access is optional and separate from this catalog.
+
 ## Reproduce the measurements
 
 Use the coordinated Beta 8 binaries on PATH. Check `framealign --version` for 0.3.0-beta.8 and `ffmpeg-phalign -version` for FFmpeg 9.0.1 with the same core. From this directory, choose fresh input and output directories.

@@ -37,3 +37,8 @@ __pycache__/
 # Private input and restored recordings
 /recordings/
 /restored/
+
+/target/
+
+/library/
+/.env*

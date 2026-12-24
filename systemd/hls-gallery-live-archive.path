@@ -1,9 +1,0 @@
-[Unit]
-Description=Watch HLS Video Gallery (@@INSTANCE_ID@@) finalized live recordings
-
-[Path]
-PathExistsGlob=@@PRIVATE_DIR@@/live-archive-queue/*.json
-Unit=hls-gallery-@@INSTANCE_ID@@-live-archive.service
-
-[Install]
-WantedBy=multi-user.target

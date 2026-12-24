@@ -14,7 +14,7 @@ docker compose -f compose.minio.yaml run --rm tapes save /input/example.ts take-
 docker compose -f compose.minio.yaml run --rm tapes restore take-01 /output/review-01
 ```
 
-Open `restored/review-01/example.ts` in GroovyVideoBench. Keep the inventory digest from Save separately and add `--inventory-sha256 "$PIN"` on restore to check that specific inventory. Use a fresh tape name each time. The tool refuses duplicate writes.
+Open `restored/review-01/example.ts` in VideoBench. Keep the inventory digest from Save separately and add `--inventory-sha256 "$PIN"` on restore to check that specific inventory. Use a fresh tape name each time. The tool refuses duplicate writes.
 
 The storage job starts MinIO on private loopback over HTTPS, performs one operation, then stops. Its named volume `tapedeck-minio-v1` persists between jobs. Keep the same Compose project and user. Never point it at an existing MinIO data tree. Keep backups of the originals. Removing the volume removes the archive. No network or host port is exposed. The input mount is read-only. Set `GVB_INPUT` and `GVB_OUTPUT` to change the two working folders.
 
@@ -31,7 +31,7 @@ python3 -IB tools/tape-archive/storage.py save "Live sample.ts" archive-01
 python3 -IB tools/tape-archive/storage.py restore archive-01 review-01 --inventory-sha256 "$PIN"
 ```
 
-Open `review-01/Live sample.ts` on either GroovyVideoBench deck. A complete Mac tape folder works too. Pass the folder containing `Tape.json` to **save**, then select the restored folder with **Open Local Tape**. Include any originals, playlists, segments, thumbnails, event timelines, reports and attachments you want to keep. TapeDeck copies all ordinary files in the selected folder, preserving their names and exact bytes. It skips Finder’s `.DS_Store` and rejects other hidden members, links and devices. It does not follow playlist URLs.
+Open `review-01/Live sample.ts` on either VideoBench deck. A complete Mac tape folder works too. Pass the folder containing `Tape.json` to **save**, then select the restored folder with **Open Local Tape**. Include any originals, playlists, segments, thumbnails, event timelines, reports and attachments you want to keep. TapeDeck copies all ordinary files in the selected folder, preserving their names and exact bytes. It skips Finder’s `.DS_Store` and rejects other hidden members, links and devices. It does not follow playlist URLs.
 
 The local archive and restore folders must be new. Use up to 4,096 files, 4 GiB per member and 16 GiB total. Saving uses temporary space for one additional copy of the largest member. Use a finished, stable folder. Changes to a recording while it is copied can invalidate a save.
 

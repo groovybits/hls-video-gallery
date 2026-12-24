@@ -11,25 +11,25 @@ The gallery turns uploaded recordings into HLS playlists and thumbnail timelines
 ## 1.6.0 · [Suite Beta 15](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.15)
 
 * [Private tape storage](tools/tape-archive/STORAGE.md) adds offline archive and verified restore, MinIO over the S3 API and HLS interval planning. The [local MinIO check](tests/minio_roundtrip.py) verifies TLS, restored timestamps and duplicate write protection.
-* The HLS library and link previews now identify GroovyVideoBench by Ensomnia Labs. The [Current example](README.md#try-an-experiment) shows why the viewing size matters when comparing scores.
+* The HLS library and link previews identify the Media Workbench suite and its VideoBench player by Ensomnia Labs. The [Current example](README.md#try-an-experiment) shows why the viewing size matters when comparing scores.
 * The public HLS library is now called **TapeDeck**. Its home, watch and report views share the new name. The [link preview](docs/public-demo/README.md) uses the same three public posters.
 * Existing `hls-video-gallery` URLs, install commands, package names, storage paths and report fields remain compatible. The recordings and measurements are unchanged.
 
 ## 1.5.4 · [Suite Beta 10](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.10)
 
 * The setup script and release metadata now identify Gallery 1.5.4. The [tape window](https://github.com/groovybits/videobench/tree/suite-v0.2.0-beta.10/tools/tape-window) and native build links point to the versions in the [suite manifest](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/suite.json). Existing HLS recordings, measurements and local save behavior are unchanged.
-* Use [GroovyVideoBench experiments](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/EXPERIMENTS.md) for new encodes and repeatable comparisons from a local master.
+* Use [Media Workbench experiments](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/EXPERIMENTS.md) for new encodes and repeatable comparisons from a local master.
 
 ## December 23, 2026 · [Suite Beta 9](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.9)
 
-* The suite keeps [Gallery 1.5.3](https://github.com/groovybits/hls-video-gallery/tree/98cc32d11164d0c5f7bc5dd1ac7e93dfb145900e) and its existing catalog. The [GroovyVideoBench tape window](https://github.com/groovybits/videobench/tree/cfe8d4ce105ffa1635be0b8058c218bf35873baa/tools/tape-window) now carries capture warnings with a saved comparison. Reopen a tape to review the active files or download its saved report.
+* The suite keeps [Gallery 1.5.3](https://github.com/groovybits/hls-video-gallery/tree/98cc32d11164d0c5f7bc5dd1ac7e93dfb145900e) and its existing catalog. The [VideoBench tape window](https://github.com/groovybits/videobench/tree/cfe8d4ce105ffa1635be0b8058c218bf35873baa/tools/tape-window) now carries capture warnings with a saved comparison. Reopen a tape to review the active files or download its saved report.
 * [Rebuild the archive preview](https://github.com/groovybits/videobench/blob/cfe8d4ce105ffa1635be0b8058c218bf35873baa/tools/tape-window/README.md#build-and-test) from the pinned player. The public sample recordings and their existing measurements are unchanged.
 
 ## 1.5.3 · December 23, 2026 · Test archive preview
 
 Part of [suite Beta 8](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.8). The preview exposes the independent CLI and FFmpeg measurements for three public tapes. Personal tape saves are local to the browser profile.
 
-[Rebuild the three public tapes](tools/tape-archive/) with Rust, FrameAlign and FFmpeg. Review each map, coverage and paired SSIM, download JSON and open the tape on GroovyVideoBench. The hosted previews use the existing public HLS streams. The authenticated library and historical releases are unchanged.
+[Rebuild the three public tapes](tools/tape-archive/) with Rust, FrameAlign and FFmpeg. Review each map, coverage and paired SSIM, download JSON and open the tape on VideoBench. The hosted previews use the existing public HLS streams. The authenticated library and historical releases are unchanged.
 
 ## Changelog
 

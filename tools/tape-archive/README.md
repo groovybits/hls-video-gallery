@@ -1,6 +1,6 @@
-# TapeDeck · Streaming test tapes for GroovyVideoBench
+# TapeDeck · Streaming test tapes for VideoBench
 
-This Rust builder supplies the [public HLS catalog](https://ensomnia.net/hls-video-gallery/) and the paired MP4 files used by the [GroovyVideoBench tape window](https://ensomnia.net/hls-video-gallery/bench.html#shelf). It runs offline after fixture preparation. The existing authenticated PHP library remains separate. This preview has no upload service.
+This Rust builder supplies the [public HLS catalog](https://ensomnia.net/hls-video-gallery/) and the paired MP4 files used by the [VideoBench tape window](https://ensomnia.net/hls-video-gallery/bench.html#shelf). It runs offline after fixture preparation. The existing authenticated PHP library remains separate. This preview has no upload service.
 
 For a finished local recording or Mac tape folder, use [private archive and restore](STORAGE.md). S3 access is optional and separate from this catalog.
 
